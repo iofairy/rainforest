@@ -151,6 +151,12 @@ public class LogPrinter {
         }
     }
 
+    public static void printUnzipLevelLimitLogs(String unzipId, int unzipTimes, String zipFileName, ZipLogLevel zipLogLevel, String logSource, int unzipLevel, int maxUnzipLevel) {
+        if (zipLogLevel.level >= ZipLogLevel.BRIEF.level) {
+            warnLogs(">>>>>>>>>>>>>>>!!!<<<<<<<<<<<<<<< 解压ID：[{}]，当前unzipTimes为：[{}]，unzipLevel：[{}]（-1 表示无限解压，超过上限的正数同样被限制）已强制限制为最多 [{}] 层（防止自嵌套压缩包（zip quine）导致的无限递归），压缩包【{}】 <<{}>>", unzipId, unzipTimes, unzipLevel, maxUnzipLevel, zipFileName, logSource);
+        }
+    }
+
     private static int getRepeatTimes(int unzipTimes) {
         return Math.max(MAX_REPEAT_TIMES - (unzipTimes - SuperACs.INIT_UNZIP_TIMES), MIN_REPEAT_TIMES);
     }

@@ -590,7 +590,7 @@ public class SuperACTest {
         String zipFileName = "统计行数.7z.gz";
 
         try (FileInputStream is = new FileInputStream(new File(zipDir, zipFileName))) {
-            List<SuperAC> superACs = SuperACs.allSupportedSuperACs();
+            List<SuperACs> superACs = SuperACs.allSupportedSuperACs();
             superACs.add(super7Zip);
 
             List<Tuple2<String, Long>> results = SuperAC.unzipFast(
@@ -661,7 +661,7 @@ public class SuperACTest {
 
     @Test
     void testAllSupportedSuperACs() {
-        List<SuperAC> superACS = SuperACs.allSupportedSuperACs();
+        List<SuperACs> superACS = SuperACs.allSupportedSuperACs();
         List<ArchiveFormat> formats = superACS.stream().map(e -> e.format()).collect(Collectors.toList());
         System.out.println(formats);    // [SEVEN_ZIP, BZIP2, GZIP, TAR, TAR_BZ2, TAR_GZ, TAR_XZ, XZ, ZIP]
     }

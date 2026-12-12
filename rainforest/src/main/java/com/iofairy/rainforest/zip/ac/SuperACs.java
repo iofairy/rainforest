@@ -66,10 +66,155 @@ public abstract class SuperACs implements SuperAC {
     private static final char[] LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();
     private static final char[] NUMBERS = "0123456789".toCharArray();
     public static final int INIT_UNZIP_TIMES = 1;       // 初始的解压次数
+    /**
+     * unzipLevel 传 -1（无限解压）时，内部强制的最大解压层级<br>
+     * 自嵌套压缩包（zip quine，解压产物中包含其自身）在无限解压模式下会导致无限递归，最终 OOM 或死循环，因此必须设置绝对层级上限
+     */
+    public static final int MAX_UNZIP_LEVEL = 30;
 
-    protected Map<ArchiveFormat, SuperAC> unzipACMap;
-    protected Map<ArchiveFormat, SuperAC> reZipACMap;
+    protected Map<ArchiveFormat, SuperACs> unzipACMap;
+    protected Map<ArchiveFormat, SuperACs> reZipACMap;
 
+    /**
+     * 压缩包解压并处理文件（自动解压）<br>
+     * <br>
+     * <b>注：</b><br>
+     * <ul>
+     * <li><b>方法内部会自动关闭 InputStream 输入流，因为内部会有包装此 InputStream 的其他流需要关闭</b>
+     * <li><b>方法内部提供或产生的流都不需要外部调用者关闭，否则可能报错或产生预期之外的结果。只有调用者自己创建的流才需要关闭</b>
+     * </ul>
+     * 解压请使用静态方法： {@link SuperAC#unzip(InputStream, ArchiveFormat, String, int, PT3, PT3, PT3, RT4, RT4, ZipLogLevel, List)}
+     *
+     * @param is                输入流
+     * @param parentZipName     父级压缩包文件名
+     * @param zipFileName       压缩包文件名
+     * @param unzipTimes        压缩包的第几层。最开始的压缩包解压后，里面的文件为第一层，压缩包里的压缩包再解压，则加一层。以此类推……
+     * @param unzipLevel        解压层级。-1：无限解压，碰到压缩包就解压（-1 或超过 {@link #MAX_UNZIP_LEVEL} 的层级均被强制限制为 {@link #MAX_UNZIP_LEVEL} 层，防止自嵌套压缩包（zip quine）导致的无限递归）；0：只解压<b>当前压缩包</b>，不解压内部压缩包；&gt;=1：对内部压缩包的解压次数
+     * @param unzipFilter       内部压缩包的是否解压的过滤器，为{@code null}则<b>都解压</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param otherFilter       除压缩包以外的文件是否处理的过滤器，为{@code null}则<b>都处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param beforeUnzipFilter 压缩包解压缩前的Action前的过滤器，为{@code null}则<b>都不处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param beforeUnzipAction 解压之前的操作 {@code RT4<InputStream, Integer, String, String, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}
+     * @param otherAction       非压缩包的处理逻辑 {@code RT4<InputStream, Integer, String, String, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}
+     * @param zipLogLevel       解压缩日志等级
+     * @param superACs          支持哪些类型的压缩/解压处理器（理论上应该传入不可变的Map{@link Collections#unmodifiableMap(Map)}，避免被外部修改）
+     * @param unzipId           解压ID，用于日志记录
+     * @param <R>               Action返回值类型
+     * @return 返回任意你想返回的内容，便于你在lambda表达式外进行操作
+     * @throws Exception 处理过程可能抛异常
+     */
+    protected abstract <R> List<R> unzip(InputStream is,
+                                         String parentZipName,
+                                         String zipFileName,
+                                         int unzipTimes,
+                                         int unzipLevel,
+                                         PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
+                                         PT3<? super Integer, ? super String, ? super String, Exception> otherFilter,
+                                         PT3<? super Integer, ? super String, ? super String, Exception> beforeUnzipFilter,
+                                         RT4<InputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> beforeUnzipAction,
+                                         RT4<InputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> otherAction,
+                                         ZipLogLevel zipLogLevel,
+                                         Map<ArchiveFormat, SuperACs> superACs,
+                                         String unzipId
+    ) throws Exception;
+
+    /**
+     * 压缩包解压并处理文件<b>（快速自动解压，更节约内存）</b><br>
+     * <br>
+     * <b>注：</b><br>
+     * <ul>
+     * <li><b>方法内部会自动关闭 InputStream 输入流，因为内部会有包装此 InputStream 的其他流需要关闭</b>
+     * <li><b>方法内部提供或产生的流都不需要外部调用者关闭，否则可能报错或产生预期之外的结果。只有调用者自己创建的流才需要关闭</b>
+     * </ul>
+     * 解压请使用静态方法： {@link SuperAC#unzipFast(InputStream, ArchiveFormat, String, int, PT3, PT3, RT5, ZipLogLevel, List)}
+     *
+     * @param is            输入流
+     * @param parentZipName 父级压缩包文件名
+     * @param zipFileName   压缩包文件名
+     * @param unzipTimes    压缩包的第几层。最开始的压缩包解压后，里面的文件为第一层，压缩包里的压缩包再解压，则加一层。以此类推……
+     * @param unzipLevel    解压层级。-1：无限解压，碰到压缩包就解压（-1 或超过 {@link #MAX_UNZIP_LEVEL} 的层级均被强制限制为 {@link #MAX_UNZIP_LEVEL} 层，防止自嵌套压缩包（zip quine）导致的无限递归）；0：只解压<b>当前压缩包</b>，不解压内部压缩包；&gt;=1：对内部压缩包的解压次数
+     * @param unzipFilter   内部压缩包的是否解压的过滤器，为{@code null}则<b>都解压</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param otherFilter   除压缩包以外的文件是否处理的过滤器，为{@code null}则<b>都处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param otherAction   非压缩包的处理逻辑 {@code RT5<InputStream, Integer, String, String, Set<AutoCloseable>, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 外部调用者需要程序自动关闭的资源集合, 返回值)}<br>
+     *                      <u><b>外部调用者需要程序自动关闭的资源集合：</b>外部调用者有自己需要关闭的资源，这些资源通常引用了内部的InputStream，为了避免将内部的InputStream关闭，则需要将InputStream复制一份，再关闭。但这会极大影响性能。
+     *                      为了提高性能，外部调用者可以不必自己关闭资源，将需要关闭的资源添加进{@code Set<AutoCloseable>}，交由程序内部来进行关闭。</u>
+     * @param zipLogLevel   解压缩日志等级
+     * @param superACs      支持哪些类型的压缩/解压处理器（理论上应该传入不可变的Map{@link Collections#unmodifiableMap(Map)}，避免被外部修改）
+     * @param closeables    解压过程涉及到的所有需要关闭的资源
+     * @param unzipId       解压ID，用于日志记录
+     * @param <R>           Action返回值类型
+     * @return 返回任意你想返回的内容，便于你在lambda表达式外进行操作
+     * @throws Exception 处理过程可能抛异常
+     * @since 0.3.2
+     */
+    protected abstract <R> List<R> unzipFast(InputStream is,
+                                             String parentZipName,
+                                             String zipFileName,
+                                             int unzipTimes,
+                                             int unzipLevel,
+                                             PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
+                                             PT3<? super Integer, ? super String, ? super String, Exception> otherFilter,
+                                             RT5<InputStream, ? super Integer, ? super String, ? super String, ? super Set<AutoCloseable>, ? extends R, Exception> otherAction,
+                                             ZipLogLevel zipLogLevel,
+                                             Map<ArchiveFormat, SuperACs> superACs,
+                                             Set<AutoCloseable> closeables,
+                                             String unzipId
+    ) throws Exception;
+
+    /**
+     * 解压处理压缩包中的文件并重新打包压缩（自动解压缩）<br>
+     * <br>
+     * <b>注：</b><br>
+     * <ul>
+     * <li><b>方法内部会自动关闭 InputStream 输入流，因为内部会有包装此 InputStream 的其他流需要关闭</b>
+     * <li><b>方法内部提供或产生的流都不需要外部调用者关闭，否则可能报错或产生预期之外的结果。只有调用者自己创建的流才需要关闭</b>
+     * </ul>
+     * 重压缩请使用静态方法： {@link SuperAC#reZip(InputStream, ArchiveFormat, String, int, PT2, PT3, PT3, PT3, PT3, PT3, RT2, RT2, RT4, RT4, RT4, RT5, ZipLogLevel, List)}
+     *
+     * @param is                输入流
+     * @param parentZipName     父级压缩包文件名
+     * @param zipFileName       压缩包文件名
+     * @param unzipTimes        压缩包的第几层。最开始的压缩包解压后，里面的文件为第一层，压缩包里的压缩包再解压，则加一层。以此类推……
+     * @param unzipLevel        解压层级。-1：无限解压，碰到压缩包就解压（-1 或超过 {@link #MAX_UNZIP_LEVEL} 的层级均被强制限制为 {@link #MAX_UNZIP_LEVEL} 层，防止自嵌套压缩包（zip quine）导致的无限递归）；0：只解压<b>当前压缩包</b>，不解压内部压缩包；&gt;=1：对内部压缩包的解压次数
+     * @param addFileFilter     是否添加文件，为{@code null}则<b>不添加文件</b>， {@code PT2<Integer, String, Exception>(压缩包的第几层, 父压缩包的文件名)}
+     * @param deleteFileFilter  是否删除该文件，为{@code null}则<b>都不删除</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param unzipFilter       内部压缩包的是否解压的过滤器，为{@code null}则<b>都解压</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param otherFilter       除压缩包以外的文件是否处理的过滤器，为{@code null}则<b>都处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param beforeUnzipFilter 压缩包解压缩前的Action的过滤器，为{@code null}则<b>都不处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param afterZipFilter    压缩包重压缩后的Action的过滤器，为{@code null}则<b>都不处理</b>， {@code PT3<Integer, String, String, Exception>(压缩包的第几层, 父压缩包的文件名，当前内部文件的名称)}
+     * @param addFilesAction    添加指定的文件到压缩包 {@code RT2<Integer, String, Tuple2<List<AddFile>, List<R>>, Exception>(压缩包的第几层, 父压缩包的文件名，返回文件列表与返回值列表)}
+     * @param addBytesAction    添加指定的字节数组到压缩包 {@code RT2<Integer, String, Tuple2<List<AddBytes>, List<R>>, Exception>(压缩包的第几层, 父压缩包的文件名，返回字节数组与返回值列表)}
+     * @param deleteFileAction  对删除的文件的操作（如：备份到其他地方） {@code RT4<InputStream, Integer, String, String, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}
+     * @param beforeUnzipAction 解压之前的操作 {@code RT4<InputStream, Integer, String, String, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}
+     * @param afterZipAction    压缩之后的操作 {@code RT4<InputStream, Integer, String, String, R, Exception>(解压之前文件流, 压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}
+     * @param otherAction       非压缩包的处理逻辑 {@code RT5<InputStream, OutputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception>(压缩之后文件流, 处理完文件的输出流，压缩包的第几层, 父压缩包的文件名，当前内部文件的名称, 返回值)}<b>（处理完后，一定要写入所提供的输出流中 OutputStream）</b>
+     * @param zipLogLevel       解压缩日志等级
+     * @param superACs          支持哪些类型的压缩/解压处理器（理论上应该传入不可变的Map{@link Collections#unmodifiableMap(Map)}，避免被外部修改）
+     * @param unzipId           解压ID，用于日志记录
+     * @param <R>               Action返回值类型
+     * @return 返回 压缩后的字节流数组 以及 任意你想返回的内容，便于你在lambda表达式外进行操作
+     * @throws Exception 处理过程可能抛异常
+     */
+    protected abstract <R> ZipResult<R> reZip(InputStream is,
+                                              String parentZipName,
+                                              String zipFileName,
+                                              int unzipTimes,
+                                              int unzipLevel,
+                                              PT2<? super Integer, ? super String, Exception> addFileFilter,
+                                              PT3<? super Integer, ? super String, ? super String, Exception> deleteFileFilter,
+                                              PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
+                                              PT3<? super Integer, ? super String, ? super String, Exception> otherFilter,
+                                              PT3<? super Integer, ? super String, ? super String, Exception> beforeUnzipFilter,
+                                              PT3<? super Integer, ? super String, ? super String, Exception> afterZipFilter,
+                                              RT2<? super Integer, ? super String, Tuple2<List<AddFile>, List<R>>, Exception> addFilesAction,
+                                              RT2<? super Integer, ? super String, Tuple2<List<AddBytes>, List<R>>, Exception> addBytesAction,
+                                              RT4<InputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> deleteFileAction,
+                                              RT4<InputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> beforeUnzipAction,
+                                              RT4<InputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> afterZipAction,
+                                              RT5<InputStream, OutputStream, ? super Integer, ? super String, ? super String, ? extends R, Exception> otherAction,
+                                              ZipLogLevel zipLogLevel,
+                                              Map<ArchiveFormat, SuperACs> superACs,
+                                              String unzipId
+    ) throws Exception;
 
     protected static <R> void unzip(InputStream currentIs,
                                     ArrayList<R> rs,
@@ -79,7 +224,7 @@ public abstract class SuperACs implements SuperAC {
                                     int unzipLevel,
                                     int newUnzipTimes,
                                     int newUnzipLevel,
-                                    Map<ArchiveFormat, SuperAC> unzipACMap,
+                                    Map<ArchiveFormat, SuperACs> unzipACMap,
                                     PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
                                     PT3<? super Integer, ? super String, ? super String, Exception> otherFilter,
                                     PT3<? super Integer, ? super String, ? super String, Exception> beforeUnzipFilter,
@@ -89,7 +234,7 @@ public abstract class SuperACs implements SuperAC {
                                     String unzipId,
                                     String logSource
     ) throws Exception {
-        SuperAC superAC = getSuperAC(entryFileName, unzipACMap);
+        SuperACs superAC = getSuperAC(entryFileName, unzipACMap);
 
         if (superAC != null) {
             /*
@@ -113,7 +258,7 @@ public abstract class SuperACs implements SuperAC {
                         /*
                          * 解压文件
                          */
-                        List<R> tmpTs = superAC.unzip(entryIs, zipFileName, entryFileName, newUnzipTimes, newUnzipLevel,
+                        List<R> tmpTs = superAC.unzip(entryIs, zipFileName, entryFileName, newUnzipTimes, limitUnzipLevel(newUnzipLevel, unzipId, unzipTimes, zipFileName, zipLogLevel, logSource),
                                 unzipFilter, otherFilter, beforeUnzipFilter, beforeUnzipAction, otherAction, zipLogLevel, unzipACMap, null);
                         rs.addAll(tmpTs);
 
@@ -149,7 +294,7 @@ public abstract class SuperACs implements SuperAC {
                                         int unzipLevel,
                                         int newUnzipTimes,
                                         int newUnzipLevel,
-                                        Map<ArchiveFormat, SuperAC> unzipACMap,
+                                        Map<ArchiveFormat, SuperACs> unzipACMap,
                                         PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
                                         PT3<? super Integer, ? super String, ? super String, Exception> otherFilter,
                                         RT5<InputStream, ? super Integer, ? super String, ? super String, ? super Set<AutoCloseable>, ? extends R, Exception> otherAction,
@@ -158,7 +303,7 @@ public abstract class SuperACs implements SuperAC {
                                         String logSource,
                                         Set<AutoCloseable> closeables
     ) throws Exception {
-        SuperAC superAC = getSuperAC(entryFileName, unzipACMap);
+        SuperACs superAC = getSuperAC(entryFileName, unzipACMap);
 
         if (superAC != null) {
             if (unzipLevel != 0) {
@@ -169,7 +314,7 @@ public abstract class SuperACs implements SuperAC {
                     /*
                      * 解压文件
                      */
-                    List<R> tmpTs = superAC.unzipFast(currentIs, zipFileName, entryFileName, newUnzipTimes, newUnzipLevel,
+                    List<R> tmpTs = superAC.unzipFast(currentIs, zipFileName, entryFileName, newUnzipTimes, limitUnzipLevel(newUnzipLevel, unzipId, unzipTimes, zipFileName, zipLogLevel, logSource),
                             unzipFilter, otherFilter, otherAction, zipLogLevel, unzipACMap, closeables, null);
                     rs.addAll(tmpTs);
 
@@ -209,7 +354,7 @@ public abstract class SuperACs implements SuperAC {
                                         int unzipLevel,
                                         int newUnzipTimes,
                                         int newUnzipLevel,
-                                        Map<ArchiveFormat, SuperAC> reZipACMap,
+                                        Map<ArchiveFormat, SuperACs> reZipACMap,
                                         PT2<? super Integer, ? super String, Exception> addFileFilter,
                                         PT3<? super Integer, ? super String, ? super String, Exception> deleteFileFilter,
                                         PT3<? super Integer, ? super String, ? super String, Exception> unzipFilter,
@@ -226,7 +371,7 @@ public abstract class SuperACs implements SuperAC {
                                         String unzipId,
                                         String logSource
     ) throws Exception {
-        SuperAC superAC = getSuperAC(entryFileName, reZipACMap);
+        SuperACs superAC = getSuperAC(entryFileName, reZipACMap);
 
         try (MultiByteArrayOutputStream entryOs = new MultiByteArrayOutputStream()) {
             byte[][] byteArrays;
@@ -254,7 +399,7 @@ public abstract class SuperACs implements SuperAC {
                         /*
                          * 解压并重压缩文件
                          */
-                        ZipResult<R> zipResult = superAC.reZip(entryIs, zipFileName, entryFileName, newUnzipTimes, newUnzipLevel, addFileFilter,
+                        ZipResult<R> zipResult = superAC.reZip(entryIs, zipFileName, entryFileName, newUnzipTimes, limitUnzipLevel(newUnzipLevel, unzipId, unzipTimes, zipFileName, zipLogLevel, logSource), addFileFilter,
                                 deleteFileFilter, unzipFilter, otherFilter, beforeUnzipFilter, afterZipFilter, addFilesAction, addBytesAction,
                                 deleteFileAction, beforeUnzipAction, afterZipAction, otherAction, zipLogLevel, reZipACMap, null);
                         rs.addAll(zipResult.getResults());
@@ -309,7 +454,7 @@ public abstract class SuperACs implements SuperAC {
         }
     }
 
-    private static SuperAC getSuperAC(String entryFileName, Map<ArchiveFormat, SuperAC> reZipACMap) {
+    private static SuperACs getSuperAC(String entryFileName, Map<ArchiveFormat, SuperACs> reZipACMap) {
         /*
          * 这里的 entryFileName 已经是文件，而不是目录，目录在之前已经过滤掉了
          */
@@ -344,20 +489,20 @@ public abstract class SuperACs implements SuperAC {
         return new String(result);
     }
 
-    static Tuple2<Map<ArchiveFormat, SuperAC>, SuperAC> checkParameters(InputStream is, ArchiveFormat inputStreamType, List<SuperAC> superACs) {
+    static Tuple2<Map<ArchiveFormat, SuperACs>, SuperACs> checkParameters(InputStream is, ArchiveFormat inputStreamType, List<? extends SuperACs> superACs) {
         checkHasNullNPE(args(is, inputStreamType), args("is", "inputStreamType"));
         checkEmpty(superACs, args("superACs"));
 
-        Map<ArchiveFormat, SuperAC> superACMap = toSuperACMap(superACs);
-        SuperAC superAC = superACMap.get(inputStreamType);
+        Map<ArchiveFormat, SuperACs> superACMap = toSuperACMap(superACs);
+        SuperACs superAC = superACMap.get(inputStreamType);
         checkArgument(superAC == null, "在参数`superACs`中未找到与`inputStreamType`相匹配 SuperAC 对象！");
 
         return Tuple.of(superACMap, superAC);
     }
 
-    protected static Map<ArchiveFormat, SuperAC> toSuperACMap(List<SuperAC> superACs) {
-        Map<ArchiveFormat, SuperAC> superACMap = new HashMap<>();
-        for (SuperAC superAC : superACs) {
+    protected static Map<ArchiveFormat, SuperACs> toSuperACMap(List<? extends SuperACs> superACs) {
+        Map<ArchiveFormat, SuperACs> superACMap = new HashMap<>();
+        for (SuperACs superAC : superACs) {
             if (superAC == null) continue;
             superACMap.put(superAC.format(), superAC);
         }
@@ -365,13 +510,13 @@ public abstract class SuperACs implements SuperAC {
         return Collections.unmodifiableMap(superACMap);
     }
 
-    protected static Map<ArchiveFormat, SuperAC> toSuperACMap(Map<ArchiveFormat, SuperAC> map) {
-        Map<ArchiveFormat, SuperAC> superACMap = new HashMap<>(map);
+    protected static Map<ArchiveFormat, SuperACs> toSuperACMap(Map<ArchiveFormat, SuperACs> map) {
+        Map<ArchiveFormat, SuperACs> superACMap = new HashMap<>(map);
         fillMap(superACMap);
         return Collections.unmodifiableMap(superACMap);
     }
 
-    private static void fillMap(Map<ArchiveFormat, SuperAC> superACMap) {
+    private static void fillMap(Map<ArchiveFormat, SuperACs> superACMap) {
         fillMap(superACMap, TAR_GZ, TGZ);
         fillMap(superACMap, TAR_BZ2, TBZ2);
         fillMap(superACMap, TAR_LZ, TLZ);
@@ -379,7 +524,7 @@ public abstract class SuperACs implements SuperAC {
         fillMap(superACMap, TAR_ZST, TZST);
     }
 
-    private static void fillMap(Map<ArchiveFormat, SuperAC> superACMap, ArchiveFormat format1, ArchiveFormat format2) {
+    private static void fillMap(Map<ArchiveFormat, SuperACs> superACMap, ArchiveFormat format1, ArchiveFormat format2) {
         if (superACMap.containsKey(format1) && !superACMap.containsKey(format2)) superACMap.put(format2, superACMap.get(format1));
         else if (superACMap.containsKey(format2) && !superACMap.containsKey(format1)) superACMap.put(format1, superACMap.get(format2));
     }
@@ -431,8 +576,8 @@ public abstract class SuperACs implements SuperAC {
      * @return 所有支持的默认的SuperAC实例
      * @since 0.3.2
      */
-    public static List<SuperAC> allSupportedSuperACs() {
-        List<SuperAC> superACs = new ArrayList<>();
+    public static List<SuperACs> allSupportedSuperACs() {
+        List<SuperACs> superACs = new ArrayList<>();
         superACs.add(Super7Zip.of());
         superACs.add(SuperBzip2.of());
         superACs.add(SuperGzip.of());
@@ -598,5 +743,31 @@ public abstract class SuperACs implements SuperAC {
                 || fileName.contains("\\../")
                 || fileName.contains("\\..\\");
     }
-    
+
+
+    /**
+     * 将负数的解压层级（-1 表示无限解压）强制限制为 {@link #MAX_UNZIP_LEVEL} 层
+     *
+     * @param unzipLevel  传给下一层压缩包的解压层级
+     * @param unzipId     解压ID，用于日志记录
+     * @param unzipTimes  压缩包的第几层
+     * @param zipFileName 压缩包文件名
+     * @param zipLogLevel 解压缩日志等级
+     * @param logSource   日志来源
+     * @return 限制后的解压层级
+     */
+    protected static int limitUnzipLevel(int unzipLevel,
+                                         String unzipId,
+                                         int unzipTimes,
+                                         String zipFileName,
+                                         ZipLogLevel zipLogLevel,
+                                         String logSource) {
+        if (unzipLevel < 0 || unzipLevel > MAX_UNZIP_LEVEL) {
+            LogPrinter.printUnzipLevelLimitLogs(unzipId, unzipTimes, zipFileName, zipLogLevel, logSource, unzipLevel, MAX_UNZIP_LEVEL);
+            return MAX_UNZIP_LEVEL;
+        }
+        return unzipLevel;
+    }
+
+
 }

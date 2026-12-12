@@ -33,7 +33,7 @@ implementation 'com.iofairy:rainforest:0.6.1'
 
 ## 🔥SuperAC（压缩包处理）
 **SuperAC**是Super **Archiver** and **Compressor**的简称。可用于处理复杂的压缩包业务逻辑。  
-+ 支持**无限解压**（即压缩包内嵌多层压缩包也能解压）
++ 支持**无限解压**（即压缩包内嵌多层压缩包也能解压；`unzipLevel = -1` 或超过 [30 层](#unzip无限解压工具)的显式值，内部均最多解压 30 层，防止自嵌套压缩包（zip quine）导致的无限递归）
 + 支持**修改压缩包内（包括嵌套的压缩包）的任意内容并重新打包**成原来格式的压缩包
 + 提供强大的过滤器。**灵活控制**解压的**层级深度**；解压的**压缩包文件**；解压过程中**要修改的文件**
 
@@ -53,7 +53,7 @@ void testUnzip() {
               is,
               ArchiveFormat.ZIP,                                  // 压缩包的类型
               null,                                               // 压缩包名称
-              -1,                                                 // 解压几层，-1则无限解压
+              -1,                                                 // 解压几层，-1则无限解压（-1 或超过 30 的层级均最多解压 30 层，防止 zip quine 类自嵌套包无限递归）
               (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
               (times, zipName, entryName) -> entryName.endsWith(".csv"),    // 非压缩包中，只处理 .csv 的文件
               (times, zipName, entryName) -> false,
@@ -115,7 +115,7 @@ void testUnzipFast() {
                 is,
                 ArchiveFormat.GZIP,                                 // 压缩包的类型
                 zipFileName,                                        // 压缩包名称
-                -1,                                                 // 解压几层，-1则无限解压
+                -1,                                                 // 解压几层，-1则无限解压（-1 或超过 30 的层级均最多解压 30 层，防止 zip quine 类自嵌套包无限递归）
                 (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
                 (times, zipName, entryName) -> entryName.endsWith(".csv"),    // 非压缩包中，只处理 .csv 的文件
                 (input, times, zipName, entryName, closeables) -> {     // 如何处理非压缩包
