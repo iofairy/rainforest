@@ -22,15 +22,15 @@
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <functional.version>0.6.1</functional.version>
-        <falcon.version>0.6.1</falcon.version>
+        <functional.version>0.7.2</functional.version>
+        <falcon.version>0.7.2</falcon.version>
 
         <commons-compress.version>1.28.0</commons-compress.version>
-        <lombok.version>1.18.38</lombok.version>
-        <zip4j.version>2.11.5</zip4j.version>
-        <xz.version>1.10</xz.version>
-        <zstd.version>1.5.7-4</zstd.version>
-        <jackson.version>2.19.2</jackson.version>
+        <lombok.version>1.18.48</lombok.version>
+        <zip4j.version>2.11.6</zip4j.version>
+        <xz.version>1.12</xz.version>
+        <zstd.version>1.6.0-1</zstd.version>
+        <jackson.version>2.23.0</jackson.version>
 
         <slf4j.version>2.0.17</slf4j.version>
     </properties>
