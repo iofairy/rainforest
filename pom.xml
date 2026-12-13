@@ -30,6 +30,7 @@
         <zip4j.version>2.12.0</zip4j.version>
         <xz.version>1.12</xz.version>
         <zstd.version>1.6.0-1</zstd.version>
+        <junrar.version>8.1.2</junrar.version>
         <jackson.version>2.23.0</jackson.version>
 
         <slf4j.version>2.0.17</slf4j.version>
@@ -73,6 +74,12 @@
                 <groupId>com.github.luben</groupId>
                 <artifactId>zstd-jni</artifactId>
                 <version>${zstd.version}</version>
+            </dependency>
+            <!-- RAR 解压：UnRAR freeware 许可（仅限解压，禁止实现 RAR 压缩器），optional 不随依赖树传递 -->
+            <dependency>
+                <groupId>com.github.junrar</groupId>
+                <artifactId>junrar</artifactId>
+                <version>${junrar.version}</version>
             </dependency>
             <!-- ◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄◄ -->
             <!--              解压/压缩框架              -->

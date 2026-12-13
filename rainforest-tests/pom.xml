@@ -27,6 +27,13 @@
             <artifactId>lombok</artifactId>
         </dependency>
         <!--==========仅用于测试==========-->
+        <!-- rainforest 的 junrar 是 optional 依赖，测试 SuperRar 需显式引入（模拟真实用户启用 RAR 功能） -->
+        <dependency>
+            <groupId>com.github.junrar</groupId>
+            <artifactId>junrar</artifactId>
+            <version>${junrar.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>jul-to-slf4j</artifactId>

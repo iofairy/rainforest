@@ -276,6 +276,13 @@ List<ArchiveFormat> formats = superACS.stream().map(e -> e.format()).collect(Col
 System.out.println(formats);    // [SEVEN_ZIP, BZIP2, GZIP, TAR, TAR_BZ2, TAR_GZ, TAR_XZ, XZ, ZIP]
 ```
 
+> **RAR 解压支持（可选依赖）**：如需解压 RAR 压缩包，请将 `SuperRar` 加入 `superACs` 列表，并自行引入 junrar 依赖（`com.github.junrar:junrar`，`<optional>true</optional>` 不随本库传递）：
+> ```java
+> List<SuperACs> superACs = new ArrayList<>(SuperACs.allSupportedSuperACs());
+> superACs.add(SuperRar.of());     // 加密包可传 PasswordProvider：SuperRar.of(null, null, passwordProvider)
+> ```
+> **注意**：①RAR 压缩算法闭源（UnRAR 许可仅允许解压），`SuperRar` **不支持重压缩**，`reZip` 会抛出 `UnsupportedOperationException`——若 reZip 场景可能包含嵌套 RAR 条目，请勿将 `SuperRar` 放入 `superACs`（此时 RAR 条目会作为普通文件原样保留）；②不支持分卷 RAR；③junrar 采用 UnRAR freeware 许可，仅限解压用途，禁止用于实现 RAR 压缩器。
+
 
 ## 📝DateTime与Range类的Swagger配置
 为了更友好的查看包含`DateTime`与`Range`类的Swagger文档，建议在你的项目中添加如下配置：
