@@ -157,6 +157,18 @@ public class LogPrinter {
         }
     }
 
+    /**
+     * 打印 tar 链接条目（符号链接/硬链接）日志：此类条目无文件内容，解压时拿到的是空流；reZip 时保留链接语义原样写出
+     *
+     * @param linkName 链接目标（tar 头中的 linkName 字段）
+     * @param symbolic {@code true} 符号链接；{@code false} 硬链接
+     */
+    public static void printTarLinkEntryLogs(String unzipId, int unzipTimes, String zipFileName, String entryFileName, String linkName, boolean symbolic, ZipLogLevel zipLogLevel, String logSource) {
+        if (zipLogLevel.level >= ZipLogLevel.BRIEF.level) {
+            warnLogs("解压ID：[{}]，当前unzipTimes为：[{}]，【{}】中的文件【{}】为{}（链接目标：[{}]），本身无文件内容 <<{}>>", unzipId, unzipTimes, zipFileName, entryFileName, symbolic ? "符号链接" : "硬链接", linkName, logSource);
+        }
+    }
+
     private static int getRepeatTimes(int unzipTimes) {
         return Math.max(MAX_REPEAT_TIMES - (unzipTimes - SuperACs.INIT_UNZIP_TIMES), MIN_REPEAT_TIMES);
     }

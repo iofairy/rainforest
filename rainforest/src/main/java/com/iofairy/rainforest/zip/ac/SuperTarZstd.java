@@ -182,6 +182,11 @@ public class SuperTarZstd extends SuperACs {
                     continue;
                 }
 
+                /* 链接条目（符号链接/硬链接）本身无文件内容，解压时拿到的流为空，打印日志提示 */
+                if (entry.isSymbolicLink() || entry.isLink()) {
+                    LogPrinter.printTarLinkEntryLogs(unzipId, unzipTimes, zipFileName, entryFileName, entry.getLinkName(), entry.isSymbolicLink(), zipLogLevel, logSource);
+                }
+
                 unzip(zipis, rs, zipFileName, entryFileName, unzipTimes, unzipLevel, newUnzipTimes, newUnzipLevel, unzipACMap,
                         unzipFilter, otherFilter, beforeUnzipFilter, beforeUnzipAction, otherAction, zipLogLevel, unzipId, logSource);
 
@@ -266,6 +271,11 @@ public class SuperTarZstd extends SuperACs {
                 if (hasPathTraversalRisk(entryFileName)) {
                     LogPrinter.printSkipEntryLogs(unzipId, unzipTimes, zipFileName, entryFileName, zipLogLevel, logSource);
                     continue;
+                }
+
+                /* 链接条目（符号链接/硬链接）本身无文件内容，解压时拿到的流为空，打印日志提示 */
+                if (entry.isSymbolicLink() || entry.isLink()) {
+                    LogPrinter.printTarLinkEntryLogs(unzipId, unzipTimes, zipFileName, entryFileName, entry.getLinkName(), entry.isSymbolicLink(), zipLogLevel, logSource);
                 }
 
                 unzipFast(zipis, rs, zipFileName, entryFileName, unzipTimes, unzipLevel, newUnzipTimes, newUnzipLevel, unzipACMap,
@@ -396,6 +406,14 @@ public class SuperTarZstd extends SuperACs {
                     continue;
                 }
 
+                /* 链接及特殊条目（符号链接/硬链接/FIFO/设备等非普通文件）：保留 tar 头的链接语义原样写出，不降级为 0 字节普通文件 */
+                if (isTarLinkEntry(entry)) {
+                    if (entry.isSymbolicLink() || entry.isLink()) {
+                        LogPrinter.printTarLinkEntryLogs(unzipId, unzipTimes, zipFileName, entryFileName, entry.getLinkName(), entry.isSymbolicLink(), zipLogLevel, logSource);
+                    }
+                    putTarLinkArchiveEntry(zos, entryFileName, entry.getLinkFlag(), entry.getLinkName());
+                    continue;
+                }
 
                 byte[][] byteArrays = reZip(zipis, rs, zipFileName, entryFileName, unzipTimes, unzipLevel,
                         newUnzipTimes, newUnzipLevel, reZipACMap, addFileFilter, deleteFileFilter, unzipFilter, otherFilter,

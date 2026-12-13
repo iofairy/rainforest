@@ -31,6 +31,7 @@ import com.iofairy.rainforest.zip.attr.GzipOutputProperty;
 import com.iofairy.rainforest.zip.attr.SevenZipInputProperty;
 import com.iofairy.rainforest.zip.attr.ZstdInputProperty;
 import com.iofairy.rainforest.zip.attr.ZstdOutputProperty;
+import com.iofairy.rainforest.zip.config.PasswordProvider;
 import com.iofairy.rainforest.zip.base.*;
 import com.iofairy.rainforest.zip.utils.ZipKit;
 import com.iofairy.top.G;
@@ -593,6 +594,49 @@ public abstract class SuperACs implements SuperAC {
     }
 
     /**
+     * 获取所有支持的默认的SuperAC实例（带密码版本）。<br>
+     * 与 {@link #allSupportedSuperACs()} 的区别：ZIP 格式改用 {@link SuperZipProtected}（zip4j 流式实现），
+     * 7Z 格式的 {@link Super7Zip} 挂载密码提供者，从而支持嵌套解压/重压缩 ZipCrypto 与 AES 加密的 ZIP、
+     * AES-256 加密的 7Z，密码按文件名从 {@link PasswordProvider} 中匹配获取。<br>
+     * <b>注意：</b>{@link SuperZipProtected} 为 zip4j 实现，{@link com.iofairy.rainforest.zip.attr.ZipInputProperty}
+     * 中 commons-compress 特有的参数（useUnicodeExtraFields、allowStoredEntriesWithDataDescriptor、skipSplitSig）不再生效，仅 fileNameEncoding 生效；
+     * 密码未匹配到（{@code null}）时，普通无加密的 ZIP 仍可正常解压
+     *
+     * @param passwordProvider 压缩包密码提供者（解压与重压缩共用）
+     * @return 所有支持的默认的SuperAC实例（带密码版本）
+     * @since 0.7.2
+     */
+    public static List<SuperACs> allSupportedSuperACs(PasswordProvider passwordProvider) {
+        return allSupportedSuperACs(passwordProvider, passwordProvider);
+    }
+
+    /**
+     * 获取所有支持的默认的SuperAC实例（带密码版本，解压与重压缩可分别指定密码提供者）。<br>
+     * 与 {@link #allSupportedSuperACs(PasswordProvider)} 相同，仅解压/重压缩的密码提供者可分别指定
+     *
+     * @param unzipPasswordProvider 解压时的密码提供者
+     * @param reZipPasswordProvider 重压缩时的密码提供者
+     * @return 所有支持的默认的SuperAC实例（带密码版本）
+     * @see #allSupportedSuperACs(PasswordProvider)
+     * @since 0.7.2
+     */
+    public static List<SuperACs> allSupportedSuperACs(PasswordProvider unzipPasswordProvider, PasswordProvider reZipPasswordProvider) {
+        List<SuperACs> superACs = new ArrayList<>();
+        superACs.add(Super7Zip.of(null, null, null, unzipPasswordProvider, reZipPasswordProvider));
+        superACs.add(SuperBzip2.of());
+        superACs.add(SuperGzip.of());
+        superACs.add(SuperTar.of());
+        superACs.add(SuperTarBzip2.of());
+        superACs.add(SuperTarGzip.of());
+        superACs.add(SuperTarXz.of());
+        superACs.add(SuperXz.of());
+        superACs.add(SuperZipProtected.of(null, null, null, unzipPasswordProvider, reZipPasswordProvider));
+        superACs.add(SuperTarZstd.of());
+        superACs.add(SuperZstd.of());
+        return superACs;
+    }
+
+    /**
      * 向TAR输出流中写入数据
      *
      * @param zos           TarArchiveOutputStream
@@ -611,6 +655,41 @@ public abstract class SuperACs implements SuperAC {
                     zos.write(bytes);
                 }
             }
+        } catch (Throwable e) {
+            suppressed = e;
+            O.sneakyThrows(e);
+        } finally {
+            closeArchiveEntry(zos, suppressed);
+        }
+    }
+
+    /**
+     * 判断 tar 条目是否为链接及特殊条目（符号链接/硬链接/FIFO/字符设备/块设备）
+     *
+     * @param entry tar 条目
+     * @return {@code true} 是链接及特殊条目；{@code false} 不是（普通文件/目录等）
+     * @since 0.7.2
+     */
+    public static boolean isTarLinkEntry(TarArchiveEntry entry) {
+        return entry.isSymbolicLink() || entry.isLink() || entry.isFIFO() || entry.isCharacterDevice() || entry.isBlockDevice();
+    }
+
+    /**
+     * 向TAR输出流中写入链接及特殊条目（符号链接/硬链接/FIFO/字符设备/块设备），<br>
+     * 保留 tar 头的链接语义（linkFlag + linkName）原样写出，不降级为 0 字节普通文件
+     *
+     * @param zos           TarArchiveOutputStream
+     * @param entryFileName entry文件名
+     * @param linkFlag      tar 头的链接标记
+     * @param linkName      链接目标名
+     * @since 0.7.2
+     */
+    public static void putTarLinkArchiveEntry(TarArchiveOutputStream zos, String entryFileName, byte linkFlag, String linkName) {
+        Throwable suppressed = null;
+        try {
+            TarArchiveEntry linkEntry = new TarArchiveEntry(entryFileName, linkFlag);
+            linkEntry.setLinkName(linkName);
+            zos.putArchiveEntry(linkEntry);
         } catch (Throwable e) {
             suppressed = e;
             O.sneakyThrows(e);
@@ -755,7 +834,13 @@ public abstract class SuperACs implements SuperAC {
 
 
     /**
-     * 检查文件名是否存在路径遍历攻击风险
+     * 检查文件名是否存在路径遍历攻击风险。<br>
+     * 判定规则：<br>
+     * <ul>
+     * <li>绝对路径：Unix 根路径（以 {@code /} 或 {@code \} 开头）、Windows 盘符路径（如 {@code C:}、{@code D:\} 开头）</li>
+     * <li>相对路径遍历：按 {@code /} 和 {@code \} 两种分隔符切分路径段后，任一路径段为 {@code ..}，
+     * 覆盖 {@code ../}、{@code ..\}、{@code ..}（纯两点）、{@code a/..}（结尾无分隔符）、{@code a/../b} 等全部形态</li>
+     * </ul>
      *
      * @param fileName 待检查的文件名（可能来自压缩包条目）
      * @return {@code true} 存在路径遍历风险； {@code false} 安全
@@ -764,14 +849,16 @@ public abstract class SuperACs implements SuperAC {
     public static boolean hasPathTraversalRisk(String fileName) {
         if (fileName == null) return false;
 
-        return fileName.startsWith("/")
-                || fileName.startsWith("\\")
-                || fileName.startsWith("../")
-                || fileName.startsWith("..\\")
-                || fileName.contains("/../")
-                || fileName.contains("/..\\")
-                || fileName.contains("\\../")
-                || fileName.contains("\\..\\");
+        /* 绝对路径：Unix 根路径或 Windows 盘符路径 */
+        if (fileName.startsWith("/") || fileName.startsWith("\\")) return true;
+        if (fileName.length() >= 2 && fileName.charAt(1) == ':' && Character.isLetter(fileName.charAt(0))) return true;
+
+        /* 相对路径遍历：任一路径段为 ".." 即有风险 */
+        String[] segments = fileName.split("[/\\\\]");
+        for (String segment : segments) {
+            if ("..".equals(segment)) return true;
+        }
+        return false;
     }
 
 
