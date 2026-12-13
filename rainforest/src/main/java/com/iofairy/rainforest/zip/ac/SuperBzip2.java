@@ -133,7 +133,7 @@ public class SuperBzip2 extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         BZip2CompressorInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             String entryFileName = ZipKit.getUncompressedName(zipFileName, format());
 
@@ -206,7 +206,7 @@ public class SuperBzip2 extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         BZip2CompressorInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             String entryFileName = ZipKit.getUncompressedName(zipFileName, format());
 
@@ -293,7 +293,7 @@ public class SuperBzip2 extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         BZip2CompressorOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             baos = new MultiByteArrayOutputStream();
             zipis = new BZip2CompressorInputStream(is, reZipInputProperty.isDecompressConcatenated());

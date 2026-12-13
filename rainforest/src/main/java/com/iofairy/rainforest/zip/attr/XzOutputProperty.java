@@ -20,6 +20,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import org.tukaani.xz.ArrayCache;
+import org.tukaani.xz.DeltaOptions;
 import org.tukaani.xz.FilterOptions;
 import org.tukaani.xz.LZMA2Options;
 import org.tukaani.xz.XZ;
@@ -30,11 +31,13 @@ import java.nio.charset.UnsupportedCharsetException;
 /**
  * xz压缩时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.2.0
  */
 @Getter
 @ToString
-public class XzOutputProperty implements ArchiveInputProperty {
+public class XzOutputProperty implements ArchiveInputProperty, Cloneable {
     /**
      * 文件名编码
      */
@@ -80,4 +83,41 @@ public class XzOutputProperty implements ArchiveInputProperty {
         return this;
     }
 
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 可变字段 {@code filterOptions} 逐元素复制（{@link LZMA2Options}、{@link DeltaOptions} 通过其公共 {@code clone()} 深拷贝，
+     * 其余 FilterOptions 子类无公共拷贝途径，仍为共享引用）；<br>
+     * {@code arrayCache} 为缓冲池对象，本身即设计为共享使用，克隆后仍为共享引用；<br>
+     * 其余不可变字段由 {@code super.clone()} 直接拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public XzOutputProperty clone() {
+        try {
+            XzOutputProperty copy = (XzOutputProperty) super.clone();
+            copy.filterOptions = copyFilterOptions(this.filterOptions);
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static FilterOptions[] copyFilterOptions(FilterOptions[] src) {
+        if (src == null) return null;
+
+        FilterOptions[] copy = new FilterOptions[src.length];
+        for (int i = 0; i < src.length; i++) {
+            FilterOptions fo = src[i];
+            if (fo instanceof LZMA2Options) {
+                copy[i] = (FilterOptions) ((LZMA2Options) fo).clone();
+            } else if (fo instanceof DeltaOptions) {
+                copy[i] = (FilterOptions) ((DeltaOptions) fo).clone();
+            } else {
+                copy[i] = fo;
+            }
+        }
+        return copy;
+    }
 }

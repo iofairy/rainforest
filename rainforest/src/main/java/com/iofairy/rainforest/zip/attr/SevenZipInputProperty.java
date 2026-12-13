@@ -17,7 +17,6 @@ package com.iofairy.rainforest.zip.attr;
 
 import lombok.Getter;
 import lombok.ToString;
-import org.apache.commons.compress.archivers.sevenz.SevenZFile;
 
 import java.nio.charset.Charset;
 import java.nio.charset.UnsupportedCharsetException;
@@ -25,19 +24,46 @@ import java.nio.charset.UnsupportedCharsetException;
 /**
  * 7zip解压时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.2.0
  */
 @Getter
 @ToString
-public class SevenZipInputProperty implements ArchiveInputProperty {
+public class SevenZipInputProperty implements ArchiveInputProperty, Cloneable {
     /**
      * 文件名编码
      */
     private String fileNameEncoding = "GBK";
     /**
-     * 默认的 SevenZFile.Builder
+     * 未知条目是否使用默认名称代替。<br>
+     * {@code null} 表示使用 {@link org.apache.commons.compress.archivers.sevenz.SevenZFile.Builder} 的默认值
+     *
+     * @since 0.7.2
      */
-    private SevenZFile.Builder sevenZFileBuilder = SevenZFile.builder();
+    private Boolean useDefaultNameForUnnamedEntries;
+    /**
+     * 是否尝试恢复损坏的压缩包。<br>
+     * {@code null} 表示使用 {@link org.apache.commons.compress.archivers.sevenz.SevenZFile.Builder} 的默认值
+     *
+     * @since 0.7.2
+     */
+    private Boolean tryToRecoverBrokenArchives;
+    /**
+     * 未命名条目的默认名称。<br>
+     * {@code null} 表示使用 {@link org.apache.commons.compress.archivers.sevenz.SevenZFile.Builder} 的默认值
+     *
+     * @since 0.7.2
+     */
+    private String defaultName;
+    /**
+     * 解压时的最大内存限制（KiB，1 KiB = 1024 字节）。<br>
+     * {@code null} 表示使用 {@link org.apache.commons.compress.archivers.sevenz.SevenZFile.Builder} 的默认值（不限制）。
+     * 注意：commons-compress 的 {@code setMaxMemoryLimitKb(int)}（不带 i）会额外除以 1024，两者语义不同，本库采用语义明确的 KiB 版本
+     *
+     * @since 0.7.2
+     */
+    private Integer maxMemoryLimitKiB;
 
     public SevenZipInputProperty() {
     }
@@ -53,11 +79,39 @@ public class SevenZipInputProperty implements ArchiveInputProperty {
         return this;
     }
 
-    public SevenZipInputProperty setSevenZFileBuilder(SevenZFile.Builder sevenZFileBuilder) {
-        if (sevenZFileBuilder != null) {
-            this.sevenZFileBuilder = sevenZFileBuilder;
-        }
+    public SevenZipInputProperty setUseDefaultNameForUnnamedEntries(Boolean useDefaultNameForUnnamedEntries) {
+        this.useDefaultNameForUnnamedEntries = useDefaultNameForUnnamedEntries;
         return this;
     }
 
+    public SevenZipInputProperty setTryToRecoverBrokenArchives(Boolean tryToRecoverBrokenArchives) {
+        this.tryToRecoverBrokenArchives = tryToRecoverBrokenArchives;
+        return this;
+    }
+
+    public SevenZipInputProperty setDefaultName(String defaultName) {
+        this.defaultName = defaultName;
+        return this;
+    }
+
+    public SevenZipInputProperty setMaxMemoryLimitKiB(Integer maxMemoryLimitKiB) {
+        this.maxMemoryLimitKiB = maxMemoryLimitKiB;
+        return this;
+    }
+
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 所有字段均为不可变类型（String、Boolean、Integer），浅拷贝即为完全独立的深拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public SevenZipInputProperty clone() {
+        try {
+            return (SevenZipInputProperty) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
 }

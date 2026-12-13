@@ -17,6 +17,7 @@ package com.iofairy.rainforest.zip.attr;
 
 import lombok.Getter;
 import lombok.ToString;
+import org.apache.commons.compress.compressors.gzip.ExtraField;
 import org.apache.commons.compress.compressors.gzip.GzipParameters;
 
 import java.nio.charset.Charset;
@@ -25,11 +26,13 @@ import java.nio.charset.UnsupportedCharsetException;
 /**
  * GZIP压缩时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.0.3
  */
 @Getter
 @ToString
-public class GzipOutputProperty implements ArchiveOutputProperty {
+public class GzipOutputProperty implements ArchiveOutputProperty, Cloneable {
     /**
      * 文件名编码1
      */
@@ -67,5 +70,45 @@ public class GzipOutputProperty implements ArchiveOutputProperty {
             this.gzipParameters = gzipParameters;
         }
         return this;
+    }
+
+    /**
+     * 逐字段拷贝一份新的 {@link GzipParameters}（深拷贝），克隆副本与源对象互不影响。<br>
+     * 其中 {@code extraField}（{@link ExtraField}）无公共拷贝途径，克隆后仍为共享引用
+     *
+     * @param src 源 GzipParameters
+     * @return 拷贝出的新 GzipParameters
+     */
+    public static GzipParameters copyGzipParameters(GzipParameters src) {
+        GzipParameters dest = new GzipParameters();
+        dest.setBufferSize(src.getBufferSize());
+        dest.setComment(src.getComment());
+        dest.setCompressionLevel(src.getCompressionLevel());
+        dest.setDeflateStrategy(src.getDeflateStrategy());
+        dest.setExtraField(src.getExtraField());
+        dest.setFileNameCharset(src.getFileNameCharset());
+        dest.setHeaderCRC(src.getHeaderCRC());
+        dest.setModificationInstant(src.getModificationInstant());
+        dest.setOS(src.getOS());
+        dest.setFileName(src.getFileName());
+        return dest;
+    }
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 可变字段 {@code gzipParameters} 通过 {@link #copyGzipParameters(GzipParameters)} 复制为独立对象；<br>
+     * 其余不可变字段（String 等）由 {@code super.clone()} 直接拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public GzipOutputProperty clone() {
+        try {
+            GzipOutputProperty copy = (GzipOutputProperty) super.clone();
+            copy.gzipParameters = copyGzipParameters(this.gzipParameters);
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 }

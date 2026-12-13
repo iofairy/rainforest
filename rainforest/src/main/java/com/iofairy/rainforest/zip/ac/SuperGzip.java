@@ -134,7 +134,7 @@ public class SuperGzip extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         GzipCompressorInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = GzipCompressorInputStream.builder()
                     .setInputStream(is)
@@ -211,7 +211,7 @@ public class SuperGzip extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         GzipCompressorInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = GzipCompressorInputStream.builder()
                     .setInputStream(is)
@@ -302,7 +302,7 @@ public class SuperGzip extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         GzipCompressorOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             zipis = GzipCompressorInputStream.builder()
                     .setInputStream(is)

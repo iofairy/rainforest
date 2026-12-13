@@ -167,7 +167,7 @@ public class SuperTarGzip extends SuperACs {
         TarArchiveInputStream zipis = null;
         GzipCompressorInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = GzipCompressorInputStream.builder()
                     .setInputStream(is)
@@ -256,7 +256,7 @@ public class SuperTarGzip extends SuperACs {
         TarArchiveInputStream zipis = null;
         GzipCompressorInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = GzipCompressorInputStream.builder()
                     .setInputStream(is)
@@ -360,7 +360,7 @@ public class SuperTarGzip extends SuperACs {
         GzipCompressorInputStream innerIs = null;
         GzipCompressorOutputStream innerOs = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             innerIs = GzipCompressorInputStream.builder()
                     .setInputStream(is)

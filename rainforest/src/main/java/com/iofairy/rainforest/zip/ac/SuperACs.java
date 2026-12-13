@@ -28,6 +28,7 @@ import com.iofairy.falcon.zip.ArchiveFormat;
 import com.iofairy.lambda.*;
 import com.iofairy.rainforest.zip.attr.GzipInputProperty;
 import com.iofairy.rainforest.zip.attr.GzipOutputProperty;
+import com.iofairy.rainforest.zip.attr.SevenZipInputProperty;
 import com.iofairy.rainforest.zip.attr.ZstdInputProperty;
 import com.iofairy.rainforest.zip.attr.ZstdOutputProperty;
 import com.iofairy.rainforest.zip.base.*;
@@ -42,6 +43,7 @@ import net.lingala.zip4j.model.ZipModel;
 import net.lingala.zip4j.model.ZipParameters;
 import org.apache.commons.compress.archivers.ArchiveEntry;
 import org.apache.commons.compress.archivers.ArchiveOutputStream;
+import org.apache.commons.compress.archivers.sevenz.SevenZFile;
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
@@ -51,6 +53,7 @@ import org.apache.commons.compress.compressors.gzip.GzipParameters;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.Charset;
 import java.util.*;
 
@@ -71,9 +74,6 @@ public abstract class SuperACs implements SuperAC {
      * 自嵌套压缩包（zip quine，解压产物中包含其自身）在无限解压模式下会导致无限递归，最终 OOM 或死循环，因此必须设置绝对层级上限
      */
     public static final int MAX_UNZIP_LEVEL = 30;
-
-    protected Map<ArchiveFormat, SuperACs> unzipACMap;
-    protected Map<ArchiveFormat, SuperACs> reZipACMap;
 
     /**
      * 压缩包解压并处理文件（自动解压）<br>
@@ -664,6 +664,7 @@ public abstract class SuperACs implements SuperAC {
         if (inputProperty.getWindowLogMax() != null) zipis.setLongMax(inputProperty.getWindowLogMax());
     }
 
+
     protected static ZipModel getZipModel(ZipModel zipModel) {
         /*
          * ZipModel 在压缩时，不能重复使用，所以这里会 new 一个新的，如果重复使用，压缩包会出错。
@@ -714,11 +715,40 @@ public abstract class SuperACs implements SuperAC {
         }
     }
 
+
+    protected static SevenZFile.Builder getSevenZFileBuilder(SevenZipInputProperty sevenZipInputProperty,
+                                                             SeekableByteChannel seekableByteChannel,
+                                                             char[] password) {
+        /*
+         SevenZFile.Builder 是可变对象且非线程安全，这里每次调用都新建一个，
+         不复用用户保存在 SevenZipInputProperty 中的共享对象，避免并发时 channel/password 互相覆盖导致串包。
+         定制项由 SevenZipInputProperty 的独立字段提供（null 表示使用 Builder 默认值）。
+         */
+        SevenZFile.Builder builder = SevenZFile.builder()
+                .setSeekableByteChannel(seekableByteChannel)
+                .setPassword(password);
+        if (sevenZipInputProperty.getUseDefaultNameForUnnamedEntries() != null)
+            builder.setUseDefaultNameForUnnamedEntries(sevenZipInputProperty.getUseDefaultNameForUnnamedEntries());
+        if (sevenZipInputProperty.getTryToRecoverBrokenArchives() != null)
+            builder.setTryToRecoverBrokenArchives(sevenZipInputProperty.getTryToRecoverBrokenArchives());
+        if (sevenZipInputProperty.getDefaultName() != null)
+            builder.setDefaultName(sevenZipInputProperty.getDefaultName());
+        if (sevenZipInputProperty.getMaxMemoryLimitKiB() != null)
+            builder.setMaxMemoryLimitKiB(sevenZipInputProperty.getMaxMemoryLimitKiB());
+        return builder;
+    }
+
     protected static GzipParameters getGzipParameters(GzipOutputProperty gzipOutputProperty, String entryFileName) {
         Charset outputFromCharset = Charset.forName(gzipOutputProperty.getFileNameEncoding2());
         Charset outputToCharset = Charset.forName(gzipOutputProperty.getFileNameEncoding1());
-        GzipParameters gzipParameters = gzipOutputProperty.getGzipParameters();
+        GzipParameters src = gzipOutputProperty.getGzipParameters();
         String fileNameInGzip = new String(entryFileName.getBytes(outputFromCharset), outputToCharset);
+
+        /*
+         逐字段拷贝一份新的 GzipParameters，不修改用户配置在 GzipOutputProperty 中的共享对象，
+         避免多线程共享 SuperGzip 实例时，并发 reZip 导致 gzip 内嵌文件名互相串包
+         */
+        GzipParameters gzipParameters = GzipOutputProperty.copyGzipParameters(src);
         gzipParameters.setFileName(fileNameInGzip);
         return gzipParameters;
     }

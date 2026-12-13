@@ -136,7 +136,7 @@ public class SuperTar extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         TarArchiveInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new TarArchiveInputStream(is, unTarInputProperty.getBlockSize(), unTarInputProperty.getRecordSize(),
                     unTarInputProperty.getFileNameEncoding(), unTarInputProperty.isLenient());
@@ -219,7 +219,7 @@ public class SuperTar extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         TarArchiveInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new TarArchiveInputStream(is, unTarInputProperty.getBlockSize(), unTarInputProperty.getRecordSize(),
                     unTarInputProperty.getFileNameEncoding(), unTarInputProperty.isLenient());
@@ -316,7 +316,7 @@ public class SuperTar extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         TarArchiveOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             zipis = new TarArchiveInputStream(is, reTarInputProperty.getBlockSize(), reTarInputProperty.getRecordSize(),
                     reTarInputProperty.getFileNameEncoding(), reTarInputProperty.isLenient());

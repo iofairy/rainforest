@@ -26,11 +26,13 @@ import java.nio.charset.UnsupportedCharsetException;
 /**
  * tar包压缩时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.2.0
  */
 @Getter
 @ToString
-public class TarOutputProperty implements ArchiveInputProperty {
+public class TarOutputProperty implements ArchiveInputProperty, Cloneable {
     /**
      * 文件名编码
      */
@@ -49,10 +51,6 @@ public class TarOutputProperty implements ArchiveInputProperty {
         return new TarOutputProperty();
     }
 
-    public String getFileNameEncoding() {
-        return fileNameEncoding;
-    }
-
     public TarOutputProperty setFileNameEncoding(String fileNameEncoding) {
         if (!Charset.isSupported(fileNameEncoding)) throw new UnsupportedCharsetException(fileNameEncoding);
 
@@ -60,4 +58,19 @@ public class TarOutputProperty implements ArchiveInputProperty {
         return this;
     }
 
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 所有字段均为不可变类型（String、int），浅拷贝即为完全独立的深拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public TarOutputProperty clone() {
+        try {
+            return (TarOutputProperty) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
 }

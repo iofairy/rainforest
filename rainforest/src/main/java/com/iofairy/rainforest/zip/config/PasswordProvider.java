@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
 /**
  * 压缩包密码提供者，根据文件名获取密码
  *
+ * <p><b>非线程安全提示：</b>本类内部使用 {@link ConcurrentHashMap} 存储，<b>允许多线程共享同一个 PasswordProvider 实例</b>；但请勿在解压/压缩进行过程中修改密码配置，否则可能导致并发读取到不完整的配置。</p>
+ *
  * @since 0.1.0
  */
 public class PasswordProvider {

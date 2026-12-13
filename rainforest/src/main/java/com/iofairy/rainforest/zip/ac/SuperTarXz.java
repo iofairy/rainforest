@@ -165,7 +165,7 @@ public class SuperTarXz extends SuperACs {
         TarArchiveInputStream zipis = null;
         InputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             if (unzipInputProperty.isDecompressConcatenated()) {
                 innerIs = new XZInputStream(is, unzipInputProperty.getMemoryLimitInKb(), unzipInputProperty.isVerifyCheck(), unzipInputProperty.getArrayCache());
@@ -254,7 +254,7 @@ public class SuperTarXz extends SuperACs {
         TarArchiveInputStream zipis = null;
         InputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             if (unzipInputProperty.isDecompressConcatenated()) {
                 innerIs = new XZInputStream(is, unzipInputProperty.getMemoryLimitInKb(), unzipInputProperty.isVerifyCheck(), unzipInputProperty.getArrayCache());
@@ -359,7 +359,7 @@ public class SuperTarXz extends SuperACs {
         InputStream innerIs = null;
         XZOutputStream innerOs = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             if (reZipInputProperty.isDecompressConcatenated()) {
                 innerIs = new XZInputStream(is, reZipInputProperty.getMemoryLimitInKb(), reZipInputProperty.isVerifyCheck(), reZipInputProperty.getArrayCache());

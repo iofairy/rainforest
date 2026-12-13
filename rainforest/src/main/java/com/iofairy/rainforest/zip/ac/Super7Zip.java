@@ -161,10 +161,10 @@ public class Super7Zip extends SuperACs {
         MemoryHugeBytesChannel channel = null;
         SevenZFile zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             channel = new MemoryHugeBytesChannel(IOs.readBytes(is, false));
-            zipis = unzipInputProperty.getSevenZFileBuilder().setSeekableByteChannel(channel).setPassword(password).get();
+            zipis = getSevenZFileBuilder(unzipInputProperty, channel, password).get();
 
             final int newUnzipTimes = unzipTimes + 1;
             final int newUnzipLevel = unzipLevel <= 0 ? unzipLevel : unzipLevel - 1;
@@ -246,10 +246,10 @@ public class Super7Zip extends SuperACs {
         MemoryHugeBytesChannel channel = null;
         SevenZFile zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             channel = new MemoryHugeBytesChannel(IOs.readBytes(is, false));
-            zipis = unzipInputProperty.getSevenZFileBuilder().setSeekableByteChannel(channel).setPassword(password).get();
+            zipis = getSevenZFileBuilder(unzipInputProperty, channel, password).get();
 
             final int newUnzipTimes = unzipTimes + 1;
             final int newUnzipLevel = unzipLevel <= 0 ? unzipLevel : unzipLevel - 1;
@@ -345,11 +345,11 @@ public class Super7Zip extends SuperACs {
         MemoryHugeBytesChannel outputChannel = null;
         SevenZOutputFile zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             inputChannel = new MemoryHugeBytesChannel(IOs.readBytes(is, false));
 
-            zipis = reZipInputProperty.getSevenZFileBuilder().setSeekableByteChannel(inputChannel).setPassword(password).get();
+            zipis = getSevenZFileBuilder(reZipInputProperty, inputChannel, password).get();
 
             outputChannel = new MemoryHugeBytesChannel();
             /*

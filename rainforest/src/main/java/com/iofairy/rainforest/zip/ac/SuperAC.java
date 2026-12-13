@@ -36,6 +36,8 @@ import java.util.*;
  * 本接口是对外的静态门面：解压、重压缩请使用本接口提供的静态方法。<br>
  * 自定义压缩格式的支持，请继承 {@link SuperACs} 并注册到 {@link SuperACs#allSupportedSuperACs()} 中使用。
  *
+ * <p><b>非线程安全提示：</b>各实现类实例本身无状态、<b>可以跨线程复用</b>；但实例内部持有的默认配置对象（attr 包下的 Input/OutputProperty）是共享引用，<b>使用期间不得并发修改</b>。跨线程传递配置时，建议为每次解压/压缩使用独立的配置实例（可通过 attr 类的 {@code clone()} 复制）。</p>
+ *
  * @since 0.2.0
  */
 public interface SuperAC {

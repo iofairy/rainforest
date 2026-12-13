@@ -163,7 +163,7 @@ public class SuperTarZstd extends SuperACs {
         TarArchiveInputStream zipis = null;
         ZstdInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = new ZstdInputStream(is, unzipInputProperty.getBufferPool());
             setZstdInputStreamOptions(innerIs, unzipInputProperty);
@@ -249,7 +249,7 @@ public class SuperTarZstd extends SuperACs {
         TarArchiveInputStream zipis = null;
         ZstdInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = new ZstdInputStream(is, unzipInputProperty.getBufferPool());
             setZstdInputStreamOptions(innerIs, unzipInputProperty);
@@ -351,7 +351,7 @@ public class SuperTarZstd extends SuperACs {
         ZstdInputStream innerIs = null;
         ZstdOutputStream innerOs = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             innerIs = new ZstdInputStream(is, reZipInputProperty.getBufferPool());
             setZstdInputStreamOptions(innerIs, reZipInputProperty);

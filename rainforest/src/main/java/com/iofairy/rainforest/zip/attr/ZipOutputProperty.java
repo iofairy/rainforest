@@ -28,17 +28,20 @@ import org.apache.commons.compress.archivers.zip.Zip64Mode;
 
 import java.nio.charset.Charset;
 import java.nio.charset.UnsupportedCharsetException;
+import java.util.ArrayList;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 
 /**
  * ZIP压缩时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.0.3
  */
 @Getter
 @ToString
-public class ZipOutputProperty implements ArchiveOutputProperty {
+public class ZipOutputProperty implements ArchiveOutputProperty, Cloneable {
     /**
      * Compression level for next entry.
      */
@@ -123,5 +126,47 @@ public class ZipOutputProperty implements ArchiveOutputProperty {
             this.zipModel = zipModel;
         }
         return this;
+    }
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 可变字段均复制为独立对象：{@code zipParameters} 通过 zip4j 拷贝构造复制、{@code zip4jConfig} 由字段重建、
+     * {@code zipModel} 逐字段复制（嵌套的 LocalFileHeader、CentralDirectory 等对象无拷贝构造，仍为共享引用，建议克隆后按需整体替换）。<br>
+     * 其余不可变字段（String、枚举等）由 {@code super.clone()} 直接拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public ZipOutputProperty clone() {
+        try {
+            ZipOutputProperty copy = (ZipOutputProperty) super.clone();
+            copy.zipParameters = new ZipParameters(this.zipParameters);
+            copy.zip4jConfig = new Zip4jConfig(this.zip4jConfig.getCharset(),
+                    this.zip4jConfig.getBufferSize(),
+                    this.zip4jConfig.isUseUtf8CharsetForPasswords());
+            copy.zipModel = copyZipModel(this.zipModel);
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static ZipModel copyZipModel(ZipModel src) {
+        ZipModel copy = new ZipModel();
+        copy.setLocalFileHeaders(src.getLocalFileHeaders() == null ? null : new ArrayList<>(src.getLocalFileHeaders()));
+        copy.setDataDescriptors(src.getDataDescriptors() == null ? null : new ArrayList<>(src.getDataDescriptors()));
+        copy.setCentralDirectory(src.getCentralDirectory());
+        copy.setEndOfCentralDirectoryRecord(src.getEndOfCentralDirectoryRecord());
+        copy.setArchiveExtraDataRecord(src.getArchiveExtraDataRecord());
+        copy.setSplitArchive(src.isSplitArchive());
+        copy.setZipFile(src.getZipFile());
+        copy.setZip64EndOfCentralDirectoryLocator(src.getZip64EndOfCentralDirectoryLocator());
+        copy.setZip64EndOfCentralDirectoryRecord(src.getZip64EndOfCentralDirectoryRecord());
+        copy.setZip64Format(src.isZip64Format());
+        copy.setNestedZipFile(src.isNestedZipFile());
+        copy.setStart(src.getStart());
+        copy.setEnd(src.getEnd());
+        copy.setSplitLength(src.getSplitLength());
+        return copy;
     }
 }

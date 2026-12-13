@@ -21,10 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * unzipLevel 的强制层级上限（{@link SuperACs#MAX_UNZIP_LEVEL}）回归测试：
- * -1（无限解压）与超过上限的正数均被强制限制为 {@link SuperACs#MAX_UNZIP_LEVEL} 层
+ * -1（无限解压）与超过上限的正数均在门面入口被强制合规化为 {@link SuperACs#MAX_UNZIP_LEVEL}，
+ * 即与显式传入 {@link SuperACs#MAX_UNZIP_LEVEL} 完全等价
  *
  * @author GG
- * @version 1.1
+ * @version 1.2
  * @date 2026/12/12
  */
 public class UnzipLevelLimitTest {
@@ -80,15 +81,17 @@ public class UnzipLevelLimitTest {
                 SuperACs.allSupportedSuperACs());
 
         /*
-         * 层级计数：最外层包内的文件（unzipTimes=1）
-         * + 被解开的 30 层嵌套包内的文件（unzipTimes=2..31）
-         * + 上限层（unzipLevel=0 的那一层）内的文件（unzipTimes=32）
+         * 层级计数：-1 在门面入口被合规化为 30（与显式传入 30 等价）
+         * 最外层包（unzipLevel=30）内的文件（unzipTimes=1）
+         * + 第 1~29 层嵌套包内的文件（unzipTimes=2..30）
+         * + 第 30 层嵌套包（unzipLevel=0，只解压当前层）内的文件（unzipTimes=31）
+         * 共打开 31 层包，每层提取 1 个文本文件
          */
-        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 2, rs.size());
+        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 1, rs.size());
     }
 
     /**
-     * 超过上限的显式正数（45 层）应被强制限制为 {@link SuperACs#MAX_UNZIP_LEVEL} 层
+     * 超过上限的显式正数（45 层）应在门面入口被强制合规化为 {@link SuperACs#MAX_UNZIP_LEVEL}
      */
     @Test
     void explicitUnzipLevelAboveMaxIsCapped() throws Exception {
@@ -112,9 +115,9 @@ public class UnzipLevelLimitTest {
                 SuperACs.allSupportedSuperACs());
 
         /*
-         * 显式 45 层被限制为 30 层：文件分布与 -1 场景完全相同（MAX_UNZIP_LEVEL + 2 个）
+         * 显式 45 层被合规化为 30 层：文件分布与 -1 场景完全相同（MAX_UNZIP_LEVEL + 1 个）
          */
-        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 2, rs.size());
+        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 1, rs.size());
     }
 
     /**
@@ -142,7 +145,52 @@ public class UnzipLevelLimitTest {
                 ZipLogLevel.NONE,
                 SuperACs.allSupportedSuperACs());
 
-        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 2, rs.size());
+        assertEquals(SuperACs.MAX_UNZIP_LEVEL + 1, rs.size());
+    }
+
+    /**
+     * 合规化等价性：-1 与显式传入 {@link SuperACs#MAX_UNZIP_LEVEL} 的解压行为完全一致
+     * （返回的文件清单逐项相同），证明门面合规化就是"当作显式 30 来解压"
+     */
+    @Test
+    void cappedMinusOneEquivalentToExplicitMax() throws Exception {
+        List<Tuple2<Integer, String>> rsMinusOne = new ArrayList<>();
+        List<Tuple2<Integer, String>> rsExplicitMax = new ArrayList<>();
+        byte[] zipBytes = nestedZip(40);
+
+        SuperAC.unzip(
+                new ByteArrayInputStream(zipBytes),
+                ArchiveFormat.ZIP,
+                "quine-sim.zip",
+                -1,
+                null,
+                null,
+                null,
+                null,
+                (input, times, zipName, entryName) -> {
+                    rsMinusOne.add(Tuple.of(times, entryName));
+                    return times;
+                },
+                ZipLogLevel.NONE,
+                SuperACs.allSupportedSuperACs());
+
+        SuperAC.unzip(
+                new ByteArrayInputStream(zipBytes),
+                ArchiveFormat.ZIP,
+                "quine-sim.zip",
+                SuperACs.MAX_UNZIP_LEVEL,
+                null,
+                null,
+                null,
+                null,
+                (input, times, zipName, entryName) -> {
+                    rsExplicitMax.add(Tuple.of(times, entryName));
+                    return times;
+                },
+                ZipLogLevel.NONE,
+                SuperACs.allSupportedSuperACs());
+
+        assertEquals(rsExplicitMax, rsMinusOne);
     }
 
     /**

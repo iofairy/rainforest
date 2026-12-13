@@ -159,7 +159,7 @@ public class SuperZipProtected extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZipInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new ZipInputStream(is, password, Charset.forName(unzipInputProperty.getFileNameEncoding()));
 
@@ -242,7 +242,7 @@ public class SuperZipProtected extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZipInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new ZipInputStream(is, password, Charset.forName(unzipInputProperty.getFileNameEncoding()));
 
@@ -342,7 +342,7 @@ public class SuperZipProtected extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         ZipOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             zipis = new ZipInputStream(is, password, Charset.forName(reZipInputProperty.getFileNameEncoding()));
             baos = new MultiByteArrayOutputStream();

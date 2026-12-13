@@ -135,7 +135,7 @@ public class SuperZip extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZipArchiveInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new ZipArchiveInputStream(is, unzipInputProperty.getFileNameEncoding());
 
@@ -216,7 +216,7 @@ public class SuperZip extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZipArchiveInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             zipis = new ZipArchiveInputStream(is, unzipInputProperty.getFileNameEncoding());
 
@@ -312,7 +312,7 @@ public class SuperZip extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         ZipArchiveOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             zipis = new ZipArchiveInputStream(is, reZipInputProperty.getFileNameEncoding());
             baos = new MultiByteArrayOutputStream();

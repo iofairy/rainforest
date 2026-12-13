@@ -134,7 +134,7 @@ public class SuperZstd extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZstdInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             String entryFileName = ZipKit.getUncompressedName(zipFileName, format());
 
@@ -207,7 +207,7 @@ public class SuperZstd extends SuperACs {
         final ArrayList<R> rs = new ArrayList<>();
         ZstdInputStream zipis = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             String entryFileName = ZipKit.getUncompressedName(zipFileName, format());
 
@@ -297,7 +297,7 @@ public class SuperZstd extends SuperACs {
         MultiByteArrayOutputStream baos = null;
         ZstdOutputStream zos = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
 
             zipis = new ZstdInputStream(is, reZipInputProperty.getBufferPool());

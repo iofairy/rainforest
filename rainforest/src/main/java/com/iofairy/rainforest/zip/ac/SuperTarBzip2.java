@@ -162,7 +162,7 @@ public class SuperTarBzip2 extends SuperACs {
         TarArchiveInputStream zipis = null;
         BZip2CompressorInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = new BZip2CompressorInputStream(is, unzipInputProperty.isDecompressConcatenated());
             zipis = new TarArchiveInputStream(innerIs, unTarInputProperty.getBlockSize(), unTarInputProperty.getRecordSize(),
@@ -248,7 +248,7 @@ public class SuperTarBzip2 extends SuperACs {
         TarArchiveInputStream zipis = null;
         BZip2CompressorInputStream innerIs = null;
         try {
-            if (unzipACMap == null) unzipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
             innerIs = new BZip2CompressorInputStream(is, unzipInputProperty.isDecompressConcatenated());
             zipis = new TarArchiveInputStream(innerIs, unTarInputProperty.getBlockSize(), unTarInputProperty.getRecordSize(),
@@ -349,7 +349,7 @@ public class SuperTarBzip2 extends SuperACs {
         BZip2CompressorInputStream innerIs = null;
         BZip2CompressorOutputStream innerOs = null;
         try {
-            if (reZipACMap == null) reZipACMap = toSuperACMap(superACs);
+            Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
             innerIs = new BZip2CompressorInputStream(is, reZipInputProperty.isDecompressConcatenated());
             zipis = new TarArchiveInputStream(innerIs, reTarInputProperty.getBlockSize(), reTarInputProperty.getRecordSize(),

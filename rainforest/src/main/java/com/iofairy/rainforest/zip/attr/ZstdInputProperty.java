@@ -26,12 +26,14 @@ import lombok.experimental.Accessors;
 /**
  * Zstd (Zstandard)解压时的属性设置
  *
+ * <p><b>非线程安全提示：</b>本配置实例的字段是可变的，<b>不建议跨线程共享同一个配置实例</b>；若必须共享，请确保在使用期间不修改任何字段（包括嵌套的可变对象）。可通过 {@link #clone()} 复制一份独立配置。</p>
+ *
  * @since 0.5.12
  */
 @Getter
 @Setter
 @ToString
-public class ZstdInputProperty implements ArchiveInputProperty {
+public class ZstdInputProperty implements ArchiveInputProperty, Cloneable {
     /**
      * the pool to fetch and return buffers
      */
@@ -73,4 +75,23 @@ public class ZstdInputProperty implements ArchiveInputProperty {
         return new ZstdInputProperty();
     }
 
+
+    /**
+     * 克隆当前配置对象（深拷贝）。<br>
+     * 可变字段 {@code dict} 字节数组复制为独立数组；<br>
+     * {@code bufferPool} 为缓冲池对象、{@code dictDecompress} 为 native 字典对象，均无拷贝构造，克隆后仍为共享引用；<br>
+     * 其余不可变字段（包装类型、boolean）由 {@code super.clone()} 直接拷贝
+     *
+     * @return 克隆出的新配置对象
+     */
+    @Override
+    public ZstdInputProperty clone() {
+        try {
+            ZstdInputProperty copy = (ZstdInputProperty) super.clone();
+            copy.dict = this.dict == null ? null : this.dict.clone();
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
 }
