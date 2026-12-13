@@ -137,7 +137,11 @@ public class SuperZip extends SuperACs {
         try {
             Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
-            zipis = new ZipArchiveInputStream(is, unzipInputProperty.getFileNameEncoding());
+            zipis = new ZipArchiveInputStream(is,
+                    unzipInputProperty.getFileNameEncoding(),
+                    unzipInputProperty.isUseUnicodeExtraFields(),
+                    unzipInputProperty.isAllowStoredEntriesWithDataDescriptor(),
+                    unzipInputProperty.isSkipSplitSig());
 
             final int newUnzipTimes = unzipTimes + 1;
             final int newUnzipLevel = unzipLevel <= 0 ? unzipLevel : unzipLevel - 1;
@@ -218,7 +222,11 @@ public class SuperZip extends SuperACs {
         try {
             Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
-            zipis = new ZipArchiveInputStream(is, unzipInputProperty.getFileNameEncoding());
+            zipis = new ZipArchiveInputStream(is,
+                    unzipInputProperty.getFileNameEncoding(),
+                    unzipInputProperty.isUseUnicodeExtraFields(),
+                    unzipInputProperty.isAllowStoredEntriesWithDataDescriptor(),
+                    unzipInputProperty.isSkipSplitSig());
 
             final int newUnzipTimes = unzipTimes + 1;
             final int newUnzipLevel = unzipLevel <= 0 ? unzipLevel : unzipLevel - 1;
@@ -314,7 +322,11 @@ public class SuperZip extends SuperACs {
         try {
             Map<ArchiveFormat, SuperACs> reZipACMap = toSuperACMap(superACs);
 
-            zipis = new ZipArchiveInputStream(is, reZipInputProperty.getFileNameEncoding());
+            zipis = new ZipArchiveInputStream(is,
+                    reZipInputProperty.getFileNameEncoding(),
+                    reZipInputProperty.isUseUnicodeExtraFields(),
+                    reZipInputProperty.isAllowStoredEntriesWithDataDescriptor(),
+                    reZipInputProperty.isSkipSplitSig());
             baos = new MultiByteArrayOutputStream();
             zos = new ZipArchiveOutputStream(baos);
             zos.setLevel(reZipOutputProperty.getLevel());
