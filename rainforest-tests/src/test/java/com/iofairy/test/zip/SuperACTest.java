@@ -17,10 +17,13 @@ import com.iofairy.tuple.Tuple;
 import com.iofairy.tuple.Tuple2;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 import org.junit.jupiter.api.Test;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,6 +67,7 @@ public class SuperACTest {
      * 混合压缩包测试
      */
     @Test
+    @SneakyThrows
     void testRezip() {
         String zipFileName = "tar（1）.tar.bz2";
 
@@ -155,8 +159,6 @@ public class SuperACTest {
             FileUtil.writeFromStream(multiByteArrayInputStream, dest, true);
 
             log.info("===============================================================================");
-        } catch (Exception e) {
-            System.out.println("\n" + G.stackTrace(e));
         }
     }
 
@@ -164,6 +166,7 @@ public class SuperACTest {
      * Zstd混合压缩包测试
      */
     @Test
+    @SneakyThrows
     void testRezipZstd() {
         String zipFileName = "Zstd测试.7z";
 
@@ -255,8 +258,6 @@ public class SuperACTest {
             FileUtil.writeFromStream(multiByteArrayInputStream, dest, true);
 
             log.info("===============================================================================");
-        } catch (Exception e) {
-            System.out.println("\n" + G.stackTrace(e));
         }
     }
 
@@ -265,6 +266,7 @@ public class SuperACTest {
      * 带密码的测试
      */
     @Test
+    @SneakyThrows
     void testRezip_WithRightPassword() {
         PasswordProvider provider = PasswordProvider.of(
                 ZipPassword.of("*.zip", "zipfdskafj$%"),
@@ -364,8 +366,6 @@ public class SuperACTest {
             FileUtil.writeFromStream(multiByteArrayInputStream, dest, true);
 
             log.info("===============================================================================");
-        } catch (Exception e) {
-            System.out.println("\n" + G.stackTrace(e));
         }
 
     }
@@ -374,6 +374,7 @@ public class SuperACTest {
      * 带错误的密码测试
      */
     @Test
+    @SneakyThrows
     void testRezip_WithWrongPassword() {
         PasswordProvider provider = PasswordProvider.of(
                 // ZipPassword.of("*.zip", "zipfdskafj$%"),
@@ -437,6 +438,7 @@ public class SuperACTest {
      * 带密码的测试
      */
     @Test
+    @SneakyThrows
     void testRezip_WithRightPassword1() {
         PasswordProvider provider = PasswordProvider.of(
                 ZipPassword.of("*.zip", "zipfdskafj$%"),
@@ -537,8 +539,6 @@ public class SuperACTest {
             FileUtil.writeFromStream(multiByteArrayInputStream, dest, true);
 
             log.info("===============================================================================");
-        } catch (Exception e) {
-            System.out.println("\n" + G.stackTrace(e));
         }
     }
 
@@ -546,6 +546,7 @@ public class SuperACTest {
      * 解压
      */
     @Test
+    @SneakyThrows
     void testUnzip() {
         String zipFileName = "unzip.zip";
 
@@ -571,8 +572,6 @@ public class SuperACTest {
             CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
             log.info("===============================================================================");
 
-        } catch (Exception e) {
-            System.out.println(G.stackTrace(e));
         }
     }
 
@@ -581,6 +580,7 @@ public class SuperACTest {
      * 快速解压
      */
     @Test
+    @SneakyThrows
     void testUnzipFast() {
         PasswordProvider provider = PasswordProvider.of(ZipPassword.of("*.7z", "fdskafj#$7zip"));
         Super7Zip super7Zip = Super7Zip.of().setUnzipPasswordProvider(provider);
@@ -609,8 +609,6 @@ public class SuperACTest {
             CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
             log.info("===============================================================================");
 
-        } catch (Exception e) {
-            System.out.println(G.stackTrace(e));
         }
     }
 
@@ -832,6 +830,37 @@ public class SuperACTest {
         List<SuperACs> superACS = SuperACs.allSupportedSuperACs();
         List<ArchiveFormat> formats = superACS.stream().map(e -> e.format()).collect(Collectors.toList());
         System.out.println(formats);    // [SEVEN_ZIP, BZIP2, GZIP, TAR, TAR_BZ2, TAR_GZ, TAR_XZ, XZ, ZIP]
+    }
+
+    /**
+     * otherAction 未将条目流读到 EOF（半读）时，底层顺序流应能正确定位下一个条目，不得静默丢失剩余条目。<br>
+     * commons-compress 的 ZipArchiveInputStream / TarArchiveInputStream 与 zip4j 的 ZipInputStream 均会自动跳过当前条目未读部分；
+     * 此测试锁定该行为，防止依赖升级引入回归
+     */
+    @Test
+    @SneakyThrows
+    void testUnzipOtherActionPartialRead() {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipArchiveOutputStream zos = new ZipArchiveOutputStream(baos)) {
+            for (int i = 1; i <= 3; i++) {
+                zos.putArchiveEntry(new ZipArchiveEntry("file" + i + ".txt"));
+                zos.write(("content-of-entry-" + i + "  ").getBytes(StandardCharsets.UTF_8));
+                zos.closeArchiveEntry();
+            }
+        }
+
+        List<String> processed = new ArrayList<>();
+        SuperAC.unzip(new ByteArrayInputStream(baos.toByteArray()), ArchiveFormat.ZIP, "test.zip", -1,
+                null, null, null, null,
+                (input, times, zipName, entryName) -> {
+                    input.read();               // 故意只读 1 字节，不读到 EOF
+                    processed.add(entryName);
+                    return entryName;
+                },
+                ZipLogLevel.NONE, SuperACs.allSupportedSuperACs());
+
+        assertEquals(3, processed.size(), "半读 otherAction 不得导致剩余条目丢失");
+        assertEquals(Arrays.asList("file1.txt", "file2.txt", "file3.txt"), processed);
     }
 
 }

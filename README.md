@@ -13,13 +13,13 @@ Rainforest, a library of Java utility classes for Java 8+
 <dependency>
   <groupId>com.iofairy</groupId>
   <artifactId>rainforest</artifactId>
-  <version>0.6.1</version>
+  <version>0.7.2</version>
 </dependency>
 ```
 
 ### Gradle
 ```
-implementation 'com.iofairy:rainforest:0.6.1'
+implementation 'com.iofairy:rainforest:0.7.2'
 ```
 
 
