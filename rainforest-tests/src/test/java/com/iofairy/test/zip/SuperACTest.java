@@ -4,13 +4,10 @@ import cn.hutool.core.io.FileUtil;
 import com.iofairy.falcon.io.IOs;
 import com.iofairy.falcon.io.MultiByteArrayInputStream;
 import com.iofairy.falcon.iterable.CollectionKit;
+import com.iofairy.rainforest.zip.ac.*;
 import com.iofairy.time.DateTime;
 import com.iofairy.falcon.util.Numbers;
 import com.iofairy.falcon.zip.ArchiveFormat;
-import com.iofairy.rainforest.zip.ac.Super7Zip;
-import com.iofairy.rainforest.zip.ac.SuperAC;
-import com.iofairy.rainforest.zip.ac.SuperACs;
-import com.iofairy.rainforest.zip.ac.SuperZipProtected;
 import com.iofairy.rainforest.zip.base.*;
 import com.iofairy.rainforest.zip.config.PasswordProvider;
 import com.iofairy.rainforest.zip.config.ZipPassword;
@@ -18,6 +15,7 @@ import com.iofairy.rainforest.zip.error.SuperACException;
 import com.iofairy.top.G;
 import com.iofairy.tuple.Tuple;
 import com.iofairy.tuple.Tuple2;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -656,6 +654,176 @@ public class SuperACTest {
                 closeables.add(br);
                 closeables.add(in);
             }
+        }
+    }
+
+
+    @Test
+    @SneakyThrows
+    void testUnzipZIP_RARWithPassword() {
+        PasswordProvider provider = PasswordProvider.of(
+                ZipPassword.of("*.zip", "zipfdskafj$%"),
+                ZipPassword.of("*.rar", "fdskafj#$R_ar"),
+                ZipPassword.of("*.7z", "fdskafj#$7zip"));
+
+        String zipFileName = "ZIP-RAR（带密码）.zip";
+
+        try (FileInputStream is = new FileInputStream(new File(zipDir, zipFileName))) {
+            List<SuperACs> superACs = SuperACs.allSupportedSuperACs(provider);
+            superACs.add(SuperRar.of().setUnzipPasswordProvider(provider)); // 添加rar
+
+            List<Tuple2<String, Long>> results = SuperAC.unzip(
+                    is,
+                    ArchiveFormat.ZIP,                     // 压缩包的类型
+                    zipFileName,                                      // 压缩包名称
+                    -1,                                                 // 解压几层，-1则无限解压
+                    (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
+                    null,
+                    (times, zipName, entryName) -> false,
+                    null,
+                    (input, times, zipName, entryName) -> {     // 如何处理非压缩包
+                        // 这里必须复制一份，否则内部流会被关闭，导致异常
+                        MultiByteArrayInputStream inputStream = IOs.toMultiBAIS(input);
+                        if (entryName.endsWith(".csv")) {
+                            return Tuple.of(zipName + "/" + entryName, unzipCountLine(inputStream, "UTF-8"));
+                        } else {
+                            return Tuple.of(zipName + "/" + entryName, -1L);
+                        }
+                    },
+                    ZipLogLevel.DETAIL,
+                    superACs
+            );
+
+            log.info("===============================================================================");
+            CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
+            log.info("===============================================================================");
+
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void testUnzipFastZIP_RARWithPassword() {
+        PasswordProvider provider = PasswordProvider.of(
+                ZipPassword.of("*.zip", "zipfdskafj$%"),
+                ZipPassword.of("*.rar", "fdskafj#$R_ar"),
+                ZipPassword.of("*.7z", "fdskafj#$7zip"));
+
+
+        String zipFileName = "ZIP-RAR（带密码）.zip";
+
+        try (FileInputStream is = new FileInputStream(new File(zipDir, zipFileName))) {
+            List<SuperACs> superACs = SuperACs.allSupportedSuperACs(provider);
+            superACs.add(SuperRar.of().setUnzipPasswordProvider(provider)); // 添加rar
+
+            List<Tuple2<String, Long>> results = SuperAC.unzipFast(
+                    is,
+                    ArchiveFormat.ZIP,                     // 压缩包的类型
+                    zipFileName,                                      // 压缩包名称
+                    -1,                                                 // 解压几层，-1则无限解压
+                    (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
+                    null,
+                    (input, times, zipName, entryName, closeables) -> {     // 如何处理非压缩包
+                        // 这里必须复制一份，否则内部流会被关闭，导致异常
+                        if (entryName.endsWith(".csv")) {
+                            return Tuple.of(zipName + "/" + entryName, unzipFastCountLine(input, "UTF-8", closeables));
+                        } else {
+                            return Tuple.of(zipName + "/" + entryName, -1L);
+                        }
+                    },
+                    ZipLogLevel.DETAIL,
+                    superACs
+            );
+
+            log.info("===============================================================================");
+            CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
+            log.info("===============================================================================");
+
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void testUnzipRARWithPassword() {
+        PasswordProvider provider = PasswordProvider.of(
+                ZipPassword.of("*.zip", "zipfdskafj$%"),
+                ZipPassword.of("*.rar", "fdskafj#$R_ar"),
+                ZipPassword.of("*.7z", "fdskafj#$7zip"));
+
+
+        String zipFileName = "RAR压缩 （带密码）.rar";
+
+        try (FileInputStream is = new FileInputStream(new File(zipDir, zipFileName))) {
+            List<SuperACs> superACs = SuperACs.allSupportedSuperACs(provider);
+            superACs.add(SuperRar.of().setUnzipPasswordProvider(provider)); // 添加rar
+
+            List<Tuple2<String, Long>> results = SuperAC.unzip(
+                    is,
+                    ArchiveFormat.RAR,                     // 压缩包的类型
+                    zipFileName,                                      // 压缩包名称
+                    -1,                                                 // 解压几层，-1则无限解压
+                    (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
+                    (times, zipName, entryName) -> entryName.endsWith(".csv"),    // 非压缩包中，只处理 .csv 的文件
+                    (times, zipName, entryName) -> false,
+                    null,
+                    (input, times, zipName, entryName) -> {     // 如何处理非压缩包
+                        // 这里必须复制一份，否则内部流会被关闭，导致异常
+                        MultiByteArrayInputStream inputStream = IOs.toMultiBAIS(input);
+                        return Tuple.of(zipName + "/" + entryName, unzipCountLine(inputStream, "UTF-8"));
+                    },
+                    ZipLogLevel.DETAIL,
+                    superACs
+            );
+
+            log.info("===============================================================================");
+            CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
+            log.info("===============================================================================");
+
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void testUnzipZIP_RARWithRrongPassword() {
+        PasswordProvider provider = PasswordProvider.of(
+                ZipPassword.of("*.zip", "zipfdskafj$%"),
+                ZipPassword.of("*.rar", "fdskafj#"),
+                ZipPassword.of("*.7z", "fdskafj#$7zip"));
+
+        String zipFileName = "ZIP-RAR（带密码）.zip";
+
+        try (FileInputStream is = new FileInputStream(new File(zipDir, zipFileName))) {
+            List<SuperACs> superACs = SuperACs.allSupportedSuperACs(provider);
+            superACs.add(SuperRar.of().setUnzipPasswordProvider(provider)); // 添加rar
+
+            List<Tuple2<String, Long>> results = SuperAC.unzip(
+                    is,
+                    ArchiveFormat.ZIP,                     // 压缩包的类型
+                    zipFileName,                                      // 压缩包名称
+                    -1,                                                 // 解压几层，-1则无限解压
+                    (times, zipName, entryName) -> true,                // 压缩包内部的压缩包是否解压
+                    null,
+                    (times, zipName, entryName) -> false,
+                    null,
+                    (input, times, zipName, entryName) -> {     // 如何处理非压缩包
+                        // 这里必须复制一份，否则内部流会被关闭，导致异常
+                        MultiByteArrayInputStream inputStream = IOs.toMultiBAIS(input);
+                        if (entryName.endsWith(".csv")) {
+                            return Tuple.of(zipName + "/" + entryName, unzipCountLine(inputStream, "UTF-8"));
+                        } else {
+                            return Tuple.of(zipName + "/" + entryName, -1L);
+                        }
+                    },
+                    ZipLogLevel.DETAIL,
+                    superACs
+            );
+
+            log.info("===============================================================================");
+            CollectionKit.divide(results, 5).forEach(e -> System.out.println("\t\t" + e));
+            log.info("===============================================================================");
+
+        } catch (Exception e) {
+            System.out.println(G.stackTrace(e));
         }
     }
 

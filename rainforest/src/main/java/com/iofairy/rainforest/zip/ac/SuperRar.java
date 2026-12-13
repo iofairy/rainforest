@@ -19,6 +19,8 @@ import com.github.junrar.Archive;
 import com.github.junrar.ArchiveOptions;
 import com.github.junrar.UnrarCallback;
 import com.github.junrar.rarfile.FileHeader;
+import com.iofairy.falcon.io.IOs;
+import com.iofairy.falcon.io.MultiByteArrayInputStream;
 import com.iofairy.falcon.zip.ArchiveFormat;
 import com.iofairy.lambda.*;
 import com.iofairy.rainforest.zip.attr.RarInputProperty;
@@ -46,10 +48,10 @@ import java.util.*;
  * <ul>
  * <li><b>不支持重压缩：</b>RAR 的压缩算法是闭源的（UnRAR 许可明确禁止用它实现 RAR 压缩器），因此 {@link #reZip(InputStream, String, String, int, int, PT2, PT3, PT3, PT3, PT3, PT3, RT2, RT2, RT4, RT4, RT4, RT5, ZipLogLevel, Map, String)} 抛出 {@link UnsupportedOperationException}。
  * 若 reZip 场景可能包含嵌套的 RAR 条目，请<b>勿</b>将 {@code SuperRar} 放入 {@code superACs} 列表（此时 RAR 条目会作为普通文件原样保留在输出包中）</li>
- * <li><b>内存占用：</b>junrar 的 {@link Archive} 需要 seek 支持，通过 InputStream 构造时会把整个流读入内存</li>
+ * <li><b>内存占用：</b>junrar 的 {@link Archive} 需要 seek 支持，且依赖 {@code InputStream.available()} 判断卷长度（部分顺序流如 zip4j 的 {@code ZipInputStream} 恒返回 1，会静默解析出 0 个头），因此输入流会先完整读入内存再交给 junrar；解压时每个条目也会先完整读入内存再处理（junrar 解压线程与条目流的同步要求）。<b>所以 {@code unzipFast} 对 RAR 而言内存开销与 {@code unzip} 基本相同</b>，这是 junrar 随机访问设计所限</li>
  * <li><b>不支持分卷 RAR</b>（.part1.rar、.r00 等多分卷），流式输入无法定位其余分卷</li>
  * <li><b>文件名解码：</b>由 junrar 内置解码（unrar 语义），不可配置字符集</li>
- * <li><b>解压进度回调：</b>可通过 {@link RarInputProperty#setUnrarCallback(UnrarCallback)} 设置 junrar 的 {@link UnrarCallback}，
+ * <li><b>解压进度回调：</b>可通过 {@link RarInputProperty} 的 {@code setUnrarCallback(...)}（链式 setter）设置 junrar 的 {@link UnrarCallback}，
  * 解压过程中会上报进度（{@code volumeProgressChanged}，参数为压缩后字节数）；不设置则无回调</li>
  * </ul>
  *
@@ -151,10 +153,18 @@ public class SuperRar extends SuperACs {
 
         final ArrayList<R> rs = new ArrayList<>();
         Archive archive = null;
+        MultiByteArrayInputStream archiveIs = null;
         try {
             Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
-            archive = getArchive(is, unzipInputProperty, password);
+            /*
+             junrar 依赖 InputStream.available() 判断卷长度（InputStreamVolume.getLength()），
+             而部分顺序流的 available() 语义并非"剩余字节数"（如 zip4j 的 ZipInputStream 恒返回 1），
+             会导致 junrar 静默解析出 0 个头。因此统一先将输入流完整读入内存再交给 junrar
+             （MultiByteArrayInputStream 的 available() 为真实剩余字节数）
+             */
+            archiveIs = is instanceof MultiByteArrayInputStream ? (MultiByteArrayInputStream) is : IOs.toMultiBAIS(is);
+            archive = getArchive(archiveIs, unzipInputProperty, password);
 
             if (password == null && archive.isPasswordProtected()) {
                 throw new PasswordRequiredException(zipFileName);
@@ -173,14 +183,23 @@ public class SuperRar extends SuperACs {
                     continue;
                 }
 
-                try (InputStream entryIs = archive.getInputStream(header)) {
+                /*
+                 junrar 的 getInputStream 会立即启动后台线程解压：若流未被完整读取就关闭（如条目被过滤器拒绝、未注册 otherAction），
+                 该条目的解压线程会与下一个条目的解压线程并发访问同一非线程安全的 channel，导致数据错乱（CRC 失败 / Pipe closed）。
+                 因此必须先将条目完整读入内存（读到 EOF 会与解压线程同步），再进行后续处理
+                 */
+                InputStream pipeIs = archive.getInputStream(header);
+                try (MultiByteArrayInputStream entryIs = IOs.toMultiBAIS(pipeIs)) {
                     unzip(entryIs, rs, zipFileName, entryFileName, unzipTimes, unzipLevel, newUnzipTimes, newUnzipLevel, unzipACMap,
                             unzipFilter, otherFilter, beforeUnzipFilter, beforeUnzipAction, otherAction, zipLogLevel, unzipId, logSource);
+                } finally {
+                    Close.close(pipeIs);
                 }
 
             }
         } finally {
             Close.close(archive);
+            Close.close(archiveIs);
             Close.close(is);
         }
         return rs;
@@ -243,10 +262,16 @@ public class SuperRar extends SuperACs {
 
         final ArrayList<R> rs = new ArrayList<>();
         Archive archive = null;
+        MultiByteArrayInputStream archiveIs = null;
         try {
             Map<ArchiveFormat, SuperACs> unzipACMap = toSuperACMap(superACs);
 
-            archive = getArchive(is, unzipInputProperty, password);
+            /*
+             同 unzip()：junrar 依赖 available() 判断卷长度，顺序流（如 zip4j ZipInputStream）语义不符
+             会导致静默解析出 0 个头，先将输入流完整读入内存再交给 junrar
+             */
+            archiveIs = is instanceof MultiByteArrayInputStream ? (MultiByteArrayInputStream) is : IOs.toMultiBAIS(is);
+            archive = getArchive(archiveIs, unzipInputProperty, password);
 
             if (password == null && archive.isPasswordProtected()) {
                 throw new PasswordRequiredException(zipFileName);
@@ -265,14 +290,26 @@ public class SuperRar extends SuperACs {
                     continue;
                 }
 
-                try (InputStream entryIs = archive.getInputStream(header)) {
-                    unzipFast(entryIs, rs, zipFileName, entryFileName, unzipTimes, unzipLevel, newUnzipTimes, newUnzipLevel, unzipACMap,
-                            unzipFilter, otherFilter, otherAction, zipLogLevel, unzipId, logSource, closeables);
+                /*
+                 同 unzip()：junrar 解压线程必须等条目流被完整读取后才会结束，先读入内存再处理，避免并发访问 channel。
+                 复制出的内存流交由 closeables 统一关闭（otherAction 可能延迟消费）
+                 */
+                InputStream pipeIs = archive.getInputStream(header);
+                MultiByteArrayInputStream entryIs;
+                try {
+                    entryIs = IOs.toMultiBAIS(pipeIs);
+                } finally {
+                    Close.close(pipeIs);
                 }
+                closeables.add(entryIs);
+
+                unzipFast(entryIs, rs, zipFileName, entryFileName, unzipTimes, unzipLevel, newUnzipTimes, newUnzipLevel, unzipACMap,
+                        unzipFilter, otherFilter, otherAction, zipLogLevel, unzipId, logSource, closeables);
 
             }
         } finally {
-            closeables.add(archive);
+            Close.close(archive);
+            Close.close(archiveIs);
             closeables.add(is);
         }
         return rs;
@@ -317,6 +354,12 @@ public class SuperRar extends SuperACs {
 
     /**
      * 构造 junrar 的 {@link Archive}（密码、字典大小上限与解压回调按配置传入）
+     *
+     * @param is            输入流（调用方保证其 {@code available()} 语义正确）
+     * @param inputProperty RAR 解压配置（字典大小上限、解压回调）
+     * @param password      解压密码，{@code null} 表示无密码
+     * @return junrar 的 {@link Archive} 实例
+     * @throws Exception 构造 {@link Archive} 过程可能抛出的异常
      */
     private static Archive getArchive(InputStream is, RarInputProperty inputProperty, char[] password) throws Exception {
         ArchiveOptions.Builder builder = ArchiveOptions.builder();
